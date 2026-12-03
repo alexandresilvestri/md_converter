@@ -1,3 +1,6 @@
+mod docx_lists;
+mod feed;
+
 use std::any::Any;
 use std::error::Error;
 use std::fs;
@@ -96,17 +99,27 @@ fn convert_zip(label: &str, data: Vec<u8>) -> Result<String, Failure> {
 
 fn convert(label: &str, extension: &str, data: Vec<u8>) -> Result<String, Failure> {
     match extension {
-        "pdf" => convert_pdf(data),
-        "zip" => convert_zip(label, data),
-        _ => anytomd::convert_bytes(&data, extension, &ConversionOptions::default())
+        "pdf" => return convert_pdf(data),
+        "zip" => return convert_zip(label, data),
+        "xml" | "rss" | "atom" => {
+            if let Some(markdown) = feed::convert(&data) {
+                return Ok(markdown);
+            }
+        }
+        _ => {}
+    }
+    let data = match extension {
+        "docx" => docx_lists::apply_style_numbering(&data).unwrap_or(data),
+        _ => data,
+    };
+    anytomd::convert_bytes(&data, extension, &ConversionOptions::default())
             .map(|result| result.markdown)
             .map_err(|error| match error {
                 ConvertError::UnsupportedFormat { .. } | ConvertError::FormatNotSupported { .. } => {
                     Failure::Unsupported
                 }
                 other => Failure::Failed(error_chain(&other)),
-            }),
-    }
+            })
 }
 
 fn run(raw: &[u8]) -> Value {

@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 anytomd = { version = "1.3.2", default-features = false }
 pdf_oxide = "0.3.78"
+quick-xml = "0.41"  # same version anytomd uses, so no second copy is compiled
 serde_json = { version = "1", features = ["preserve_order"] }
 zip = { version = "9.1", default-features = false, features = ["deflate"] }
 

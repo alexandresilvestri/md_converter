@@ -140,6 +140,22 @@ Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
    `CONVERSION_FAILED`, a request like `{not json` must give `INVALID_REQUEST`,
    and a nonexistent `input` must give `INPUT_NOT_FOUND`.
 
+6. Run the unit tests (style-based DOCX lists, RSS/Atom feeds): `cargo test`
+   in `rust/bridge`.
+
+7. Run the app's own conversion test with the Rust binary. Copy
+   `markitdown-bridge.exe` to `resources/py/markitdown-bridge/` (the path
+   `src/bridge.js` already tries before the venv), then run the headless self-test:
+
+   ```
+   $env:MDGUI_SELFTEST = "fixtures\out"; $env:MDGUI_SELFTEST_OUT = "$env:TEMP\selftest"
+   node_modules\electron\dist\electron.exe .
+   ```
+
+   Pass: `selftest: 11/12 succeeded` and exit code 1 (`corrompido.pdf` fails
+   on purpose), the same as with the Python bridge. Delete `resources/py`
+   afterwards, or `npm start` keeps using the Rust binary.
+
 ### What the spike found (Linux, 2026-12-02)
 
 - Same contract on every success and error case tested.
@@ -149,21 +165,58 @@ Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
   (96.6–100% word F1, against 18.7–99.8%; pdfminer glues words together on some
   PDFs). Occasionally splits a word ("compressi on").
 - Windows-1252 CSV/TXT decoded correctly (markitdown produced mojibake).
-- Regressions: DOCX bullet/numbered lists defined by style lose their markers;
-  RSS/Atom feeds come out as fenced XML instead of rendered text.
+- Regressions (both fixed on 2026-12-03, see below): DOCX bullet/numbered lists
+  defined by style lose their markers; RSS/Atom feeds come out as fenced XML
+  instead of rendered text.
 - Behavior changes: JSON and XML are wrapped in code fences (XML is
   pretty-printed); PPTX slides become `## Slide N: Title`; table separators are
   `|---|`; list bullets are `-`; `320.0` becomes `320`; empty cells instead of
   `NaN`.
 
+### Windows 11 results (2026-12-03)
+
+- Builds with rustc 1.100.1 + VS 2022 Build Tools (MSVC). A clean
+  `cargo build --release` takes ~10 min (LTO). Binary: **9.2 MB**, against
+  **151 MB** for the current PyInstaller `resources/py/markitdown-bridge`
+  folder.
+- All 12 fixtures: same outcome as the Python bridge (11 converted,
+  `corrompido.pdf` → `CONVERSION_FAILED`). Unicode file names
+  (`relatório anual (versão 2).docx`, …) and paths work.
+- **11–22 ms per file vs 2.2–2.5 s** for the venv Python bridge. A 20 MB HTML
+  (Chromium's `LICENSES.chromium.html`): 0.2 s vs 4.2 s, near-identical output.
+- Error contract: `INVALID_REQUEST` (bad JSON, missing fields),
+  `INPUT_NOT_FOUND`, `CONVERSION_FAILED`, `WRITE_FAILED` all match, exit code 0.
+- The Linux findings reproduce: Windows-1252 CSV/TXT decoded correctly (markitdown
+  gives `Joăo`/`Săo`); same JSON/XML fences, `## Slide N: Title`, `|---|`,
+  `-` bullets, `320.0` → `320`.
+- The app's own self-test (`MDGUI_SELFTEST` over `fixtures/out`) passes with the
+  Rust binary exactly as with the frozen Python one: 11/12, exit code 1.
+- **Regressions fixed** in the bridge, without forking anytomd:
+  - `src/docx_lists.rs`: list numbering defined by paragraph styles
+    (`List Bullet`, `List Number`, custom styles, following `w:basedOn`) is
+    copied into the paragraphs before anytomd reads the DOCX. Markers and
+    numbering now match markitdown.
+  - `src/feed.rs`: RSS 2.0 and Atom `.xml` files render like markitdown's
+    RssConverter (`# title`, `## item`, `Published on:`, HTML bodies converted).
+    Unlike markitdown, a channel without a description no longer shows the
+    first item's description. Other XML is unchanged.
+  - Remaining nit: a bulleted list followed directly by a numbered one has no
+    blank line between them (still valid Markdown, two separate lists).
+- New differences:
+  - A file **without extension** (e.g. `LICENSE`) is `UNSUPPORTED_FORMAT` in
+    Rust; markitdown sniffs the content and converts it as text. The app only
+    sends allowed extensions, so this does not reach users today.
+  - DOCX/ZIP tables: Rust uses the first row as the header; markitdown inserts
+    an empty header row above it. Rust's output is arguably better.
+- Gap in both bridges: semicolon-delimited CSV (the Excel default for pt-BR)
+  becomes a single column.
+- Not yet tested: real documents (PDFs with tables, scans, Word exports).
+
 ### Next steps to a full version
 
-1. **Windows validation.** Build with MSVC on Windows 11, run every fixture and
-   3–5 real documents (PDFs with tables, scans, Word exports). Measure the size
-   of the current `resources/py/markitdown-bridge` folder for a real comparison.
-2. **Fix the regressions.** DOCX style-based list numbering (patch upstream in
-   anytomd or handle `numPr` from styles in the bridge) and RSS/Atom rendering
-   (a small feed converter in the bridge, as markitdown has).
+1. **Windows validation.** Done for the fixtures (see above); still run 3–5
+   real documents (PDFs with tables, scans, Word exports).
+2. ~~**Fix the regressions.**~~ Done (see Windows 11 results).
 3. **Decide on the behavior changes** above: accept them or normalize the
    output in the bridge (e.g. pass plain XML through unchanged, as the
    Notes section promises).

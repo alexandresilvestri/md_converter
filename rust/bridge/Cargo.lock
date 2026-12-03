@@ -989,6 +989,7 @@ version = "0.1.0"
 dependencies = [
  "anytomd",
  "pdf_oxide",
+ "quick-xml 0.41.0",
  "serde_json",
  "zip",
 ]

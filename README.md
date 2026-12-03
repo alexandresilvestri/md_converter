@@ -1,9 +1,9 @@
 # MD Converter
 
-Windows 11 desktop app that converts documents to Markdown using Microsoft's
-[markitdown](https://github.com/microsoft/markitdown). Electron front end; the
-Python side ships as a self-contained PyInstaller sidecar — **no Python needed
-on the user's machine**.
+Windows 11 desktop app that converts documents to Markdown, with output modeled
+on Microsoft's [markitdown](https://github.com/microsoft/markitdown). Electron
+front end; conversions run in a native Rust sidecar (`rust/bridge/`, one 9 MB
+exe) — **no Python needed on the user's machine**.
 
 Supported formats: PDF, DOCX, PPTX, XLSX, XLS, CSV, JSON, XML, HTML, TXT, ZIP
 (a ZIP converts to a single Markdown file concatenating its convertible
@@ -17,19 +17,22 @@ Two artifacts are produced in `release/`:
 - **`MD Converter Setup <version>.exe`** (NSIS installer) — recommended.
   Installs per-user, no administrator rights.
 - **`MD Converter <version>.exe`** (portable) — single file, no
-  installation. Trade-off: it re-extracts the whole app (~350 MB) to `%TEMP%`
-  on **every launch**, so expect a long startup (tens of seconds) plus
-  antivirus scanning of the extracted files each time.
+  installation. Trade-off: it re-extracts the whole app (~360 MB) to `%TEMP%`
+  on **every launch**, so startup is slower and antivirus scans the extracted
+  files each time (a full launch plus the 12 test fixtures took 7 s here).
+
+Both are ~105 MB (they were ~165 MB with the old PyInstaller sidecar).
 
 ### Warnings you should expect (unsigned build)
 
 - **SmartScreen**: the executables are not code-signed, so Windows shows
   "Windows protected your PC" — *More info → Run anyway*. Code signing (OV/EV
   certificate) is planned but out of scope for this iteration.
-- **Antivirus false positives**: the sidecar `markitdown-bridge.exe` is a
-  PyInstaller binary, a classic AV-heuristics target. If conversions suddenly
-  fail instantly with an error naming that exe, your antivirus likely
-  quarantined it — restore it or add an exclusion for the install folder.
+- **Antivirus false positives**: the sidecar `resources\bin\markitdown-bridge.exe`
+  is unsigned. It is a plain native binary now (no longer a PyInstaller bundle,
+  a classic AV-heuristics target), but if conversions suddenly fail instantly
+  with an error naming that exe, your antivirus likely quarantined it — restore
+  it or add an exclusion for the install folder.
 
 ## Notes and limitations
 
@@ -47,48 +50,60 @@ Two artifacts are produced in `release/`:
 
 ## Verifying on a clean machine
 
-The development machine masks packaging failures because Python is installed.
-The build was tested with Python stripped from `PATH`, but the honest test is:
-install on a Windows 11 machine (or VM) that never had Python, and convert one
-file of each format. A single successful conversion already proves the bundled
-converter registry and magika model made it into the package.
+The packaged app only needs `resources\bin\markitdown-bridge.exe`, a
+self-contained native binary. The quick check is the headless self-test against
+the unpacked build (`release\win-unpacked\MD Converter.exe` with
+`MDGUI_SELFTEST`, see Development): it must report the `packaged exe` bridge and
+11/12. The honest test is still to install on a Windows 11 machine (or VM) that
+never had a development toolchain and convert one file of each format.
 
 ## Development
 
-Prerequisites: Node.js LTS, Python 3.12.
+Prerequisites: Node.js LTS, Rust 1.89+ (`rustup`) with the MSVC build tools
+("Desktop development with C++"; the `ring` dependency compiles C code), and
+Python 3.12 only to generate the test documents.
 
 ```
 npm install
+npm run build:bridge                                        # cargo build --release (~10 min clean, LTO)
 python -m venv python\.venv
-python\.venv\Scripts\python.exe -m pip install -r python\requirements.txt -r python\requirements-dev.txt
+python\.venv\Scripts\python.exe -m pip install -r python\requirements-dev.txt
 python\.venv\Scripts\python.exe fixtures\make_fixtures.py   # test documents
-npm start                                                   # dev app (uses the venv bridge)
-npm run dist                                                # sidecar freeze + NSIS + portable
+npm start                                                   # dev app
+npm run dist                                                # cargo build + NSIS + portable
 ```
 
-`src/bridge.js` picks the sidecar automatically: packaged exe in production,
-`resources/py/` exe if you have run `npm run build:py`, otherwise the venv
-Python running `python/bridge.py`.
+`src/bridge.js` picks the sidecar automatically: `resources\bin\` exe in the
+packaged app, `rust/bridge/target/release/` exe in development, and — only if
+there is no Cargo build — the legacy venv Python running `python/bridge.py`
+(needs `python\requirements.txt`; to be removed).
 
 Architecture, in one line per hop: renderer (sandboxed HTML/JS) →
 `contextBridge` preload (named functions only) → `ipcRenderer.invoke` → main
 process (validation, queue of 2, output reservation) → spawn
 `markitdown-bridge.exe` per file (JSON over stdin/stdout, `windowsHide`) →
-markitdown.
+anytomd / pdf_oxide / zip.
 
 Dev self-test hooks (inert unless set): `MDGUI_SHOT=<png>` screenshots the
 window and quits; `MDGUI_UITEST=<dir>` feeds a folder through the real UI;
 `MDGUI_SELFTEST=<dir>` (+ optional `MDGUI_SELFTEST_OUT=<dir>`) runs the
-conversion queue headlessly.
+conversion queue headlessly. Pass over `fixtures\out`: `selftest: 11/12
+succeeded` and exit code 1 (`corrompido.pdf` fails on purpose).
 
-## Rust sidecar (experimental, branch `spike/rust-bridge`)
+```
+$env:MDGUI_SELFTEST = "fixtures\out"; $env:MDGUI_SELFTEST_OUT = "$env:TEMP\selftest"
+node_modules\electron\dist\electron.exe .
+```
+
+## Rust sidecar
 
 `rust/bridge/` is a Rust rewrite of `python/bridge.py`: one native binary,
 no Python, same JSON-over-stdin/stdout contract and error codes. It is built on
 [anytomd](https://crates.io/crates/anytomd) (DOCX, PPTX, XLSX, XLS, HTML, CSV,
 JSON, XML, TXT), [pdf_oxide](https://crates.io/crates/pdf_oxide) (PDF) and
-[zip](https://crates.io/crates/zip) (ZIP archives). The app does **not** use it
-yet: `src/bridge.js` still launches the Python sidecar.
+[zip](https://crates.io/crates/zip) (ZIP archives), plus two small converters of
+its own (`docx_lists.rs`, `feed.rs`). Since 2026-12-03 it is the sidecar the app
+ships and uses.
 
 ### Testing it
 
@@ -143,18 +158,9 @@ Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
 6. Run the unit tests (style-based DOCX lists, RSS/Atom feeds): `cargo test`
    in `rust/bridge`.
 
-7. Run the app's own conversion test with the Rust binary. Copy
-   `markitdown-bridge.exe` to `resources/py/markitdown-bridge/` (the path
-   `src/bridge.js` already tries before the venv), then run the headless self-test:
-
-   ```
-   $env:MDGUI_SELFTEST = "fixtures\out"; $env:MDGUI_SELFTEST_OUT = "$env:TEMP\selftest"
-   node_modules\electron\dist\electron.exe .
-   ```
-
-   Pass: `selftest: 11/12 succeeded` and exit code 1 (`corrompido.pdf` fails
-   on purpose), the same as with the Python bridge. Delete `resources/py`
-   afterwards, or `npm start` keeps using the Rust binary.
+7. Run the app's own conversion test (see Development): the self-test line
+   `bridge = …` must show `cargo release build (dev)` and the result 11/12,
+   the same as with the Python bridge.
 
 ### What the spike found (Linux, 2026-12-02)
 
@@ -226,11 +232,12 @@ Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
 5. **Automated comparison.** Commit a script that runs both bridges on
    `fixtures/out/` and fails on regressions, plus `cargo test` cases for the
    contract (codes, truncation at 500 chars, panic safety).
-6. **Swap the sidecar.** Point `locateBridge()` in `src/bridge.js` at
-   `markitdown-bridge.exe` built by Cargo, replace `python/build.ps1` and the
-   `build:py` script with `cargo build --release`, update `extraResources` in
-   `electron-builder.yml`, and the `Dockerfile`.
-7. **Remove Python.** Delete `python/` (keep `fixtures/make_fixtures.py` and
-   its dev requirements, or port the fixtures), and update this README: the
-   PyInstaller antivirus warning and the portable-build startup notes no longer
-   apply.
+6. ~~**Swap the sidecar.**~~ Done on 2026-12-03: `npm run build:bridge` runs
+   Cargo, electron-builder ships the exe as `resources/bin/`, `src/bridge.js`
+   uses it (Cargo output in dev), and the `Dockerfile` builds it in a Rust stage.
+   Verified on Windows 11: self-test 11/12 in dev, in `win-unpacked` and with
+   the portable exe. The Docker image has not been rebuilt yet.
+7. **Remove Python.** Delete `python/bridge.py`, `python/requirements.txt` and
+   the venv fallback in `src/bridge.js` (keep `fixtures/make_fixtures.py` and
+   `python/requirements-dev.txt`, or port the fixtures), once the comparison
+   script from step 5 no longer needs the Python bridge.

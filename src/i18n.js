@@ -1,7 +1,7 @@
 // Main-process strings only. The renderer keeps its own minimal dictionary in
 // renderer.js because a sandboxed preload cannot require local modules.
-// Messages coming from bridge.py (markitdown's own exception text) stay in
-// English — they are technical diagnostics, not UI copy.
+// Messages coming from the converter sidecar (its parsers' own error text)
+// stay in English — they are technical diagnostics, not UI copy.
 const STRINGS = {
   dialogSelectFiles: 'Selecione os documentos para converter',
   dialogSelectOutput: 'Selecione a pasta de saída',

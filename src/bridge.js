@@ -21,7 +21,7 @@ function locateBridge () {
   if (app.isPackaged) {
     return { command: path.join(process.resourcesPath, 'bin', exe), args: [], kind: 'packaged exe' }
   }
-  const cargo = path.join(__dirname, '..', 'rust', 'bridge', 'target', 'release', exe)
+  const cargo = path.join(__dirname, '..', 'rust', 'target', 'release', exe)
   if (fs.existsSync(cargo)) {
     return { command: cargo, args: [], kind: 'cargo release build (dev)' }
   }

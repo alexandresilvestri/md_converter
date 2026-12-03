@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "build:bridge": "cargo build --release --locked --manifest-path rust/bridge/Cargo.toml",
+    "build:bridge": "cargo build --release --locked --manifest-path rust/Cargo.toml -p markitdown-bridge",
     "build:win": "electron-builder --win",
     "dist": "npm run build:bridge && npm run build:win"
   },

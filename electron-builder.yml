@@ -8,7 +8,7 @@ files:
   - package.json
 extraResources:
   # Built by `npm run build:bridge` (cargo); src/bridge.js looks for it here.
-  - from: rust/bridge/target/release/markitdown-bridge.exe
+  - from: rust/target/release/markitdown-bridge.exe
     to: bin/markitdown-bridge.exe
 win:
   target:

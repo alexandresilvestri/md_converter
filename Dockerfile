@@ -1,11 +1,11 @@
 # Converter sidecar: built once here, copied to the path src/bridge.js checks
-# in development (rust/bridge/target/release/markitdown-bridge).
+# in development (rust/target/release/markitdown-bridge).
 FROM rust:1-bookworm AS bridge
 
-WORKDIR /bridge
-COPY rust/bridge/Cargo.toml rust/bridge/Cargo.lock ./
-COPY rust/bridge/src src
-RUN cargo build --release --locked
+WORKDIR /rust
+COPY rust/Cargo.toml rust/Cargo.lock ./
+COPY rust/bridge bridge
+RUN cargo build --release --locked -p markitdown-bridge
 
 FROM node:22-bookworm-slim
 
@@ -21,7 +21,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci && node node_modules/electron/install.js
 
-COPY --from=bridge /bridge/target/release/markitdown-bridge rust/bridge/target/release/markitdown-bridge
+COPY --from=bridge /rust/target/release/markitdown-bridge rust/target/release/markitdown-bridge
 COPY src src
 
 ENV ELECTRON_OZONE_PLATFORM_HINT=auto

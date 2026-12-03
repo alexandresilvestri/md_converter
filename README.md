@@ -46,7 +46,7 @@ Both are ~105 MB (they were ~165 MB with the old PyInstaller sidecar).
   (`report.md`, `report (1).md`) — nothing is ever overwritten.
 - One file failing (corrupted, password-protected…) never stops the rest of
   the batch; the row shows a readable error instead.
-- Per-conversion timeout: 120 s.
+- Per-conversion timeout: 5 minutes.
 
 ## Verifying on a clean machine
 

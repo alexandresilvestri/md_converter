@@ -4,7 +4,7 @@ const { spawn } = require('node:child_process')
 const { app } = require('electron')
 const { t } = require('./i18n')
 
-const BRIDGE_TIMEOUT_MS = 120000
+const BRIDGE_TIMEOUT_MS = 5 * 60 * 1000
 const STDERR_TAIL_LINES = 10
 
 const activeChildren = new Set()

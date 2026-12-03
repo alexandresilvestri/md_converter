@@ -2,18 +2,17 @@
 //! - `md-converter.exe --convert-worker`: one conversion over stdin/stdout
 //!   (the `markitdown-bridge` contract), started by the app itself;
 //! - `MDGUI_SELFTEST=<dir>`: headless conversion test (see `devhooks`);
-//! - otherwise the window (Phase 3; not built yet).
+//! - otherwise the window (`ui`).
 #![windows_subsystem = "windows"]
 
 mod devhooks;
 mod jobs;
-#[allow(dead_code)] // used by the window, Phase 3; covered by unit tests now
+mod platform;
 mod prefs;
 mod queue;
-#[allow(dead_code)] // used by the window, Phase 3; covered by unit tests now
 mod state;
-#[allow(dead_code)] // the window strings arrive with the UI in Phase 3
 mod strings;
+mod ui;
 mod worker;
 
 use std::process::ExitCode;
@@ -30,8 +29,7 @@ fn main() -> ExitCode {
         return devhooks::run_selftest(&dirs);
     }
 
-    eprintln!("md-converter: the window is not implemented yet (Phase 3). Set MDGUI_SELFTEST=<dir> to run the self-test.");
-    ExitCode::from(2)
+    ui::run()
 }
 
 /// A `windows`-subsystem exe has no console. When started from a terminal,

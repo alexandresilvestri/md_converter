@@ -1,0 +1,503 @@
+// Building blocks of the window, each the counterpart of a class in
+// src/styles.css (.btn, .chip, .progress, .banner, .drop, .list li).
+import { Theme } from "theme.slint";
+
+export enum ButtonVariant { primary, outline, ghost }
+// md/sm: .btn and .btn-sm; icon/icon-lg: the round icon-only buttons.
+export enum ButtonSize { md, sm, icon, icon-lg }
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <ButtonVariant> variant: ButtonVariant.outline;
+    in property <ButtonSize> size: ButtonSize.sm;
+    in property <bool> enabled: true;
+    // Shown on hover, even while disabled (the "N folders" hint needs that).
+    in property <string> tooltip;
+    // Screen-reader name for icon-only buttons.
+    in property <string> label: root.text != "" ? root.text : root.tooltip;
+    callback clicked;
+
+    property <bool> icon-only: size == ButtonSize.icon || size == ButtonSize.icon-lg;
+    property <bool> hovered: touch.has-hover && root.enabled;
+    property <bool> pressed: touch.pressed && root.enabled && variant != ButtonVariant.ghost;
+    property <bool> show-ring;
+    property <length> pad: size == ButtonSize.md ? 20px : 14px;
+    property <length> glyph: size == ButtonSize.icon ? 13px : size == ButtonSize.icon-lg ? 17px : 16px;
+    property <color> ink: variant == ButtonVariant.primary ? Theme.primary-foreground : Theme.text-1;
+
+    height: size == ButtonSize.md ? 36px : size == ButtonSize.icon ? 24px : 32px;
+    width: icon-only ? self.height : content.preferred-width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    // .btn-primary has two outer shadows (dark bottom-right, light top-left);
+    // a Rectangle casts one, so each gets its own layer.
+    if variant == ButtonVariant.primary && !pressed: Rectangle {
+        border-radius: root.height / 2;
+        background: Theme.primary;
+        drop-shadow-offset-x: -3px;
+        drop-shadow-offset-y: -3px;
+        drop-shadow-blur: 6px;
+        drop-shadow-color: Theme.btn-shadow-hi;
+    }
+    face := Rectangle {
+        border-radius: root.height / 2;
+        border-width: variant == ButtonVariant.outline ? 1px : 0;
+        border-color: Theme.hairline;
+        background: variant == ButtonVariant.primary ? (hovered ? Theme.primary-hover : Theme.primary)
+            : hovered ? Theme.accent : transparent;
+        drop-shadow-offset-x: variant == ButtonVariant.primary && !pressed ? 3px : 0;
+        drop-shadow-offset-y: variant == ButtonVariant.primary && !pressed ? 3px : 0;
+        drop-shadow-blur: variant == ButtonVariant.primary && !pressed ? 6px : 0;
+        drop-shadow-color: Theme.btn-shadow-lo;
+        animate background { duration: Theme.swift; easing: cubic-bezier(0.2, 0.85, 0.25, 1); }
+    }
+    // :active: inset 2px 2px 5px.
+    if pressed: Rectangle {
+        border-radius: root.height / 2;
+        inner-shadow-offset-x: 2px;
+        inner-shadow-offset-y: 2px;
+        inner-shadow-blur: 5px;
+        inner-shadow-color: Theme.btn-shadow-lo;
+    }
+
+    content := HorizontalLayout {
+        padding-left: icon-only ? 0 : root.pad;
+        padding-right: icon-only ? 0 : root.pad;
+        spacing: 8px;
+        alignment: center;
+        if root.has-icon: Image {
+            source: root.icon;
+            width: root.glyph;
+            height: root.glyph;
+            colorize: root.ink;
+            y: (parent.height - self.height) / 2;
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.ink;
+            font-size: size == ButtonSize.md ? 15px : 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-gained(reason) => { root.show-ring = reason == FocusReason.tab-navigation; }
+        focus-lost => { root.show-ring = false; }
+        key-pressed(event) => {
+            if event.text == "\n" || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    // :focus-visible: 3px ring at 50%, 1px away from the button.
+    if show-ring && focus.has-focus: Rectangle {
+        x: -4px;
+        y: -4px;
+        width: root.width + 8px;
+        height: root.height + 8px;
+        border-radius: self.height / 2;
+        border-width: 3px;
+        border-color: Theme.ring;
+    }
+
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
+}
+
+// A converted row's output name: a link that shows the file in Explorer.
+export component Link inherits Rectangle {
+    in property <string> text;
+    in property <string> tooltip;
+    callback clicked;
+    property <bool> show-ring;
+    min-width: 0;
+    preferred-width: label.preferred-width;
+    height: 19px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    label := Text {
+        width: 100%;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.text;
+        font-family: Theme.font-mono;
+        font-size: 12px;
+        color: Theme.accent-text;
+        overflow: elide;
+    }
+    // :hover underline (Text has no decorations).
+    if touch.has-hover: Rectangle {
+        x: 0;
+        y: label.height - 3px;
+        width: min(label.preferred-width, root.width);
+        height: 1px;
+        background: Theme.accent-text;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    focus := FocusScope {
+        focus-gained(reason) => { root.show-ring = reason == FocusReason.tab-navigation; }
+        focus-lost => { root.show-ring = false; }
+        key-pressed(event) => {
+            if event.text == "\n" || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    if show-ring && focus.has-focus: Rectangle {
+        x: -4px;
+        y: -4px;
+        width: min(label.preferred-width, root.width) + 8px;
+        height: root.height + 8px;
+        border-radius: 2px;
+        border-width: 3px;
+        border-color: Theme.ring;
+    }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
+}
+
+// .chip.<status>: pendente / convertendo / concluído / erro / cancelada.
+export component Chip inherits Rectangle {
+    in property <string> status;
+    in property <string> text;
+    property <color> base: status == "converting" ? Theme.warn : status == "done" ? Theme.ok
+        : status == "error" ? Theme.error : status == "canceled" ? Theme.text-4 : Theme.text-3;
+    property <color> ink: status == "converting" ? Theme.warn-ink : status == "done" ? Theme.ok-ink
+        : status == "error" ? Theme.error-ink : status == "canceled" ? Theme.text-3 : Theme.text-2;
+    property <color> fill: status == "converting" ? Theme.warn-fill : status == "done" ? Theme.ok-fill
+        : status == "error" ? Theme.error-fill : Theme.chip-bg;
+    // badge-pulse: 2.4 s, grows to 2.4× and fades over the first 70%.
+    property <float> cycle: Theme.reduce-motion ? 1 : mod(animation-tick() / 2400ms, 1);
+    property <float> phase: min(cycle / 0.7, 1);
+    property <float> eased: 1 - (1 - phase) * (1 - phase) * (1 - phase);
+
+    width: row.preferred-width;
+    height: row.preferred-height;
+    border-radius: Theme.radius-chip;
+    background: fill;
+    opacity: status == "canceled" ? 0.7 : 1;
+
+    row := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        spacing: 6px;
+        if status == "converting": Rectangle {
+            width: 6px;
+            Rectangle {
+                y: (parent.height - 6px) / 2;
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: root.base;
+            }
+            if !Theme.reduce-motion: Rectangle {
+                width: 6px * (1 + 1.4 * root.eased);
+                height: self.width;
+                x: (6px - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: self.width / 2;
+                background: root.base;
+                opacity: 0.55 * (1 - root.eased);
+            }
+        }
+        label := Text {
+            text: root.text;
+            color: root.ink;
+            font-size: 12px;
+            font-weight: 500;
+            height: 17px;
+            vertical-alignment: center;
+            // .chip.canceled: line-through.
+            if root.status == "canceled": Rectangle {
+                y: parent.height / 2 + 1px;
+                height: 1px;
+                background: root.ink;
+            }
+        }
+    }
+}
+
+// .progress: indeterminate bar, soft 2 s pulse.
+export component Progress inherits Rectangle {
+    property <float> cycle: Theme.reduce-motion ? 0 : mod(animation-tick() / 2000ms, 1);
+    height: 4px;
+    border-radius: 2px;
+    background: Theme.accent-fill;
+    clip: true;
+    Rectangle {
+        background: Theme.accent-solid;
+        opacity: 0.75 + 0.25 * cos(root.cycle * 360deg);
+    }
+}
+
+// .banner: an error for the whole window, until the next action.
+export component Banner inherits Rectangle {
+    in property <string> text;
+    background: Theme.error-fill;
+    Rectangle {
+        x: 0;
+        width: 2px;
+        background: Theme.error;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 10px;
+        VerticalLayout {
+            padding-top: 3px;
+            alignment: start;
+            Image {
+                source: @image-url("icons/alert-circle.svg");
+                width: 16px;
+                height: 16px;
+                colorize: Theme.error;
+            }
+        }
+        Text {
+            text: root.text;
+            font-size: 15px;
+            line-height-factor: 1.6 / 1.28;
+            color: Theme.text-2;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// 1px dashed outline with rounded corners: dashes along the straight edges,
+// arcs for the corners (Rectangle has no dashed border).
+component DashedOutline inherits Rectangle {
+    in property <color> stroke-color;
+    in property <length> corner;
+    property <length> dash: 4px;
+    property <length> gap: 4px;
+    property <length> span-x: root.width - 2 * corner;
+    property <length> span-y: root.height - 2 * corner;
+    property <int> nx: max(0, ((span-x + gap) / (dash + gap)).floor());
+    property <int> ny: max(0, ((span-y + gap) / (dash + gap)).floor());
+    // Centres the dash run on each edge.
+    property <length> off-x: corner + (span-x - (nx * (dash + gap) - gap)) / 2;
+    property <length> off-y: corner + (span-y - (ny * (dash + gap) - gap)) / 2;
+
+    for i in nx: Rectangle { x: off-x + i * (dash + gap); y: 0; width: dash; height: 1px; background: root.stroke-color; }
+    for i in nx: Rectangle { x: off-x + i * (dash + gap); y: root.height - 1px; width: dash; height: 1px; background: root.stroke-color; }
+    for i in ny: Rectangle { x: 0; y: off-y + i * (dash + gap); width: 1px; height: dash; background: root.stroke-color; }
+    for i in ny: Rectangle { x: root.width - 1px; y: off-y + i * (dash + gap); width: 1px; height: dash; background: root.stroke-color; }
+
+    Path {
+        x: 0; y: 0; width: corner; height: corner;
+        viewbox-width: 12; viewbox-height: 12;
+        stroke: root.stroke-color; stroke-width: 1px;
+        MoveTo { x: 0.5; y: 12; }
+        ArcTo { x: 12; y: 0.5; radius-x: 11.5; radius-y: 11.5; sweep: true; }
+    }
+    Path {
+        x: root.width - corner; y: 0; width: corner; height: corner;
+        viewbox-width: 12; viewbox-height: 12;
+        stroke: root.stroke-color; stroke-width: 1px;
+        MoveTo { x: 0; y: 0.5; }
+        ArcTo { x: 11.5; y: 12; radius-x: 11.5; radius-y: 11.5; sweep: true; }
+    }
+    Path {
+        x: root.width - corner; y: root.height - corner; width: corner; height: corner;
+        viewbox-width: 12; viewbox-height: 12;
+        stroke: root.stroke-color; stroke-width: 1px;
+        MoveTo { x: 11.5; y: 0; }
+        ArcTo { x: 0; y: 11.5; radius-x: 11.5; radius-y: 11.5; sweep: true; }
+    }
+    Path {
+        x: 0; y: root.height - corner; width: corner; height: corner;
+        viewbox-width: 12; viewbox-height: 12;
+        stroke: root.stroke-color; stroke-width: 1px;
+        MoveTo { x: 12; y: 11.5; }
+        ArcTo { x: 0.5; y: 0; radius-x: 11.5; radius-y: 11.5; sweep: true; }
+    }
+}
+
+// .drop: files dragged from Explorer can land anywhere on the window (the OS
+// drag reports no position); this area only shows that a drop is coming.
+export component DropZone inherits Rectangle {
+    in property <bool> active;
+    min-height: 160px;
+    border-radius: Theme.radius-field;
+    background: active ? Theme.accent-fill-weak : transparent;
+    animate background { duration: Theme.swift; easing: cubic-bezier(0.2, 0.85, 0.25, 1); }
+    accessible-role: text;
+    accessible-label: "Arraste e solte documentos aqui";
+
+    hover := TouchArea { }
+    DashedOutline {
+        corner: Theme.radius-field;
+        stroke-color: root.active ? Theme.accent-solid : hover.has-hover ? Theme.input : Theme.dashed-border;
+        animate stroke-color { duration: Theme.swift; easing: cubic-bezier(0.2, 0.85, 0.25, 1); }
+    }
+    FlexboxLayout {
+        padding-top: 32px;
+        padding-bottom: 32px;
+        padding-left: 24px;
+        padding-right: 24px;
+        spacing-horizontal: 28px;
+        spacing-vertical: 16px;
+        alignment: center;
+        cross-axis-alignment: center;
+        cross-axis-line-alignment: center;
+        Image {
+            source: @image-url("icons/upload.svg");
+            width: 52px;
+            height: 52px;
+            colorize: Theme.text-4;
+        }
+        VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: "Arraste e solte documentos aqui";
+                font-size: 20px;
+                height: 31px;
+                vertical-alignment: center;
+                font-weight: 500;
+                color: Theme.text-1;
+            }
+            // Mirrors SUPPORTED_EXTENSIONS in src/jobs.rs — update both together.
+            Text {
+                text: "PDF · Word · PowerPoint · Excel · CSV · JSON · XML · HTML · TXT · ZIP";
+                font-size: 15px;
+                height: 23px;
+                vertical-alignment: center;
+                color: Theme.text-4;
+            }
+        }
+    }
+}
+
+export struct RowData {
+    id: int,
+    name: string,
+    // Full input path: the name's tooltip.
+    path: string,
+    // pending | converting | done | error | canceled
+    status: string,
+    status-label: string,
+    subtitle: string,
+    subtitle-tooltip: string,
+    cancelable: bool,
+    removable: bool,
+}
+
+// .list li: status chip (112 px column) | name and subtitle | actions.
+export component ListRow inherits Rectangle {
+    in property <RowData> data;
+    callback cancel();
+    callback remove();
+    callback reveal();
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 14px;
+        Rectangle {
+            width: 112px;
+            Chip {
+                x: 0;
+                status: root.data.status;
+                text: root.data.status-label;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0;
+            Text {
+                text: root.data.name;
+                font-size: 15px;
+                height: 23px;
+                vertical-alignment: center;
+                color: Theme.text-1;
+                overflow: elide;
+                min-width: 0;
+                Tooltip { text: @markdown("\{root.data.path}"); }
+            }
+            if root.data.status == "done": HorizontalLayout {
+                alignment: start;
+                Link {
+                    text: root.data.subtitle;
+                    tooltip: root.data.subtitle-tooltip;
+                    clicked => { root.reveal(); }
+                }
+            }
+            if root.data.status == "error": Text {
+                text: root.data.subtitle;
+                font-size: 12px;
+                line-height-factor: 1.55 / 1.28;
+                color: Theme.error-ink;
+                wrap: word-wrap;
+            }
+            if root.data.status != "done" && root.data.status != "error": Text {
+                text: root.data.subtitle;
+                font-family: Theme.font-mono;
+                font-size: 12px;
+                height: 19px;
+                vertical-alignment: center;
+                color: Theme.text-4;
+                overflow: elide;
+                min-width: 0;
+            }
+            if root.data.status == "converting": VerticalLayout {
+                padding-top: 6px;
+                Progress { }
+            }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: end;
+            if root.data.cancelable: VerticalLayout {
+                alignment: center;
+                Button {
+                    text: "Cancelar";
+                    variant: ButtonVariant.outline;
+                    size: ButtonSize.sm;
+                    clicked => { root.cancel(); }
+                }
+            }
+            if root.data.removable: VerticalLayout {
+                alignment: center;
+                Button {
+                    icon: @image-url("icons/x.svg");
+                    has-icon: true;
+                    variant: ButtonVariant.ghost;
+                    size: ButtonSize.icon;
+                    tooltip: "Remover da lista";
+                    clicked => { root.remove(); }
+                }
+            }
+        }
+    }
+}

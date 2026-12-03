@@ -1,19 +1,28 @@
 //! Dev-only test hooks, inert unless their environment variables are set
-//! (port of `src/devhooks.js`). Phase 2 has the headless one:
-//!   MDGUI_SELFTEST=<dir>      convert every file in <dir> (several: ";"-separated), then exit
+//! (port of `src/devhooks.js`):
+//!   MDGUI_SELFTEST=<dir>      convert every file in <dir> (several: ";"-separated) headlessly, then exit
 //!   MDGUI_SELFTEST_OUT=<dir>  write the Markdown there instead of next to each file
 //!   MDGUI_TIMEOUT_MS=<ms>     per-conversion timeout for the run (default 5 minutes)
-//! Output lines match the Electron self-test, so the two can be compared.
+//!   MDGUI_SHOT=<png>          screenshot the window and quit
+//!   MDGUI_UITEST=<dir>        feed every file in <dir> (several: ";"-separated) through the window, then quit
+//!   MDGUI_UITEST_CANCEL=1     with MDGUI_UITEST: cancel the last cancelable row 400 ms in
+//!   MDGUI_THEME=light|dark    start in that theme without saving it (see `ui::run`)
+//!   MDGUI_RENDERER=<name>     force a Slint renderer: femtovg or software (see `ui::run`)
+//! Output lines match the Electron hooks, so the two can be compared.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::rc::Rc;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+use slint::{ComponentHandle, Timer, TimerMode};
 
 use serde_json::Value;
 
 use crate::jobs::{JobRequest, plan_jobs};
 use crate::queue::{Cancels, run_queue};
+use crate::ui::{AppWindow, Controller, save_png};
 use crate::worker::Bridge;
 
 /// Every file (not folder) in each `;`-separated directory, in directory order.
@@ -78,4 +87,68 @@ pub fn run_selftest(dirs: &str) -> ExitCode {
         println!("result {result}");
     }
     if ok_count == planned.len() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+fn screenshot(app: &AppWindow) {
+    let Ok(path) = std::env::var("MDGUI_SHOT") else { return };
+    match save_png(app.window(), &path) {
+        Ok(()) => println!("smoke-test: screenshot written"),
+        Err(error) => eprintln!("smoke-test: screenshot failed: {error}"),
+    }
+}
+
+/// Arms MDGUI_UITEST or MDGUI_SHOT on a freshly built window. Both drive the
+/// same `Controller` methods the buttons call.
+pub fn setup_window_hooks(app: &AppWindow, controller: &Rc<Controller>) {
+    if let Ok(dirs) = std::env::var("MDGUI_UITEST") {
+        let weak = app.as_weak();
+        let controller = controller.clone();
+        Timer::single_shot(Duration::from_millis(1000), move || {
+            let files: Vec<String> = match files_in(&dirs) {
+                Ok(files) => files.iter().map(|f| f.to_string_lossy().into_owned()).collect(),
+                Err(error) => {
+                    eprintln!("uitest: cannot list {dirs}: {error}");
+                    Vec::new()
+                }
+            };
+            controller.add_files(&files);
+            controller.convert_all();
+            if std::env::var_os("MDGUI_UITEST_CANCEL").is_some() {
+                let controller = controller.clone();
+                Timer::single_shot(Duration::from_millis(400), move || {
+                    if let Some(&id) = controller.cancelable_rows().last() {
+                        controller.cancel_row(id);
+                    }
+                });
+            }
+            let deadline = Instant::now() + Duration::from_secs(300);
+            let poll = Rc::new(Timer::default());
+            let keep = poll.clone();
+            poll.start(TimerMode::Repeated, Duration::from_millis(500), move || {
+                if controller.is_running() && Instant::now() < deadline {
+                    return;
+                }
+                keep.stop();
+                println!("uitest: page text = {}", controller.dump());
+                println!("uitest: open-outdir = {}", controller.open_outdir_state());
+                if let Some(app) = weak.upgrade() {
+                    screenshot(&app);
+                }
+                let _ = slint::quit_event_loop();
+            });
+        });
+        return;
+    }
+
+    if std::env::var_os("MDGUI_SHOT").is_some() {
+        let weak = app.as_weak();
+        let controller = controller.clone();
+        Timer::single_shot(Duration::from_millis(1500), move || {
+            println!("smoke-test: page text = {}", controller.dump());
+            if let Some(app) = weak.upgrade() {
+                screenshot(&app);
+            }
+            let _ = slint::quit_event_loop();
+        });
+    }
 }

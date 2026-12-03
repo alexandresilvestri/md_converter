@@ -1,9 +1,11 @@
 //! User-facing text, pt-BR only (the app has no locale switch). Merges the
 //! Electron main-process strings (`src/i18n.js`) and the renderer's `L`
 //! dictionary (`src/renderer.js`). Messages coming from the converter itself
-//! stay in English: they are technical diagnostics, not UI copy.
+//! stay in English: they are technical diagnostics, not UI copy. The two
+//! Electron IPC guards (batch already running, empty batch) have no native
+//! counterpart: the controller simply ignores those clicks.
 
-// Dialogs (used from Phase 3 on).
+// Dialogs.
 pub const DIALOG_SELECT_FILES: &str = "Selecione os documentos para converter";
 pub const DIALOG_SELECT_OUTPUT: &str = "Selecione a pasta de saída";
 pub const FILTER_DOCUMENTS: &str = "Documentos";
@@ -14,8 +16,6 @@ pub const ERR_NOT_FOLDER: &str = "Não é uma pasta";
 pub const ERR_INVALID_PATH: &str = "Caminho de arquivo inválido";
 pub const ERR_NOT_FOUND: &str = "Arquivo não encontrado";
 pub const ERR_NOT_FILE: &str = "Não é um arquivo (pastas não são suportadas)";
-pub const ERR_BATCH_RUNNING: &str = "Uma conversão em lote já está em andamento";
-pub const ERR_NO_FILES: &str = "Nenhum arquivo para converter";
 pub const ERR_TIMEOUT: &str = "A conversão excedeu o tempo limite de 5 minutos";
 pub const CANCELED: &str = "Cancelada";
 
@@ -39,16 +39,13 @@ pub fn err_unreadable(command: &str, tail: &str) -> String {
     format!("O conversor retornou uma resposta ilegível ({command}). {tail}").trim().to_string()
 }
 
-// Main window (used from Phase 3 on).
+// Main window: text that depends on the state. Fixed labels (buttons,
+// tooltips, drop zone) are written in ui/*.slint.
 pub const CONVERT_ALL: &str = "Converter tudo";
 pub const CONVERTING: &str = "Convertendo…";
 pub const OUTPUT_SAME: &str = "Saída: mesma pasta de cada arquivo";
 pub const OUTPUT_PREFIX: &str = "Saída: ";
 pub const REVEAL_FILE: &str = "Mostrar no Explorer: ";
-pub const ROW_CANCEL: &str = "Cancelar";
-pub const ROW_REMOVE: &str = "Remover da lista";
-pub const THEME_TO_DARK: &str = "Mudar para o tema escuro";
-pub const THEME_TO_LIGHT: &str = "Mudar para o tema claro";
 pub const UNEXPECTED: &str = "Erro inesperado: ";
 
 pub fn open_outdir_many(count: usize) -> String {

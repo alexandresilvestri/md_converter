@@ -312,5 +312,75 @@ dependency versions, a statically linked C runtime and contract tests (12 tests)
 Checked against the previous build: all 12 fixtures give the same response and
 byte-identical Markdown, and the app's self-test is still 11/12 with exit code 1.
 The previous exe imported `VCRUNTIME140.dll`; the new one imports only system
-DLLs. The Docker image was not rebuilt. Next is Phase 2: the app's core in Rust,
-without UI (`rust/app`).
+DLLs. The Docker image was not rebuilt.
+
+**Phase 2 (done, 2026-12-03):** `rust/app` (package and exe `md-converter`) holds
+the app's core, without a window yet. One exe with three roles:
+`md-converter.exe --convert-worker` is the converter (it calls
+`markitdown_bridge::worker_main`), `MDGUI_SELFTEST` runs the headless self-test,
+and the window comes in Phase 3. Ports of the Electron logic, each with unit tests:
+
+| Electron | Rust |
+|---|---|
+| `planJobs` (`src/queue.js`) | `jobs.rs`: validation, output reserved for the whole batch, case-insensitive ` (n).md` suffixes |
+| `convertFile` (`src/bridge.js`) | `worker.rs`: spawns this exe as a worker (`CREATE_NO_WINDOW`), 5-minute timeout, cancel, stderr tail; every worker joins a Job Object that kills it if the app dies |
+| `runQueue`, `requestCancel`, `resetCancels` | `queue.rs`: 2 at a time; checking a cancel and registering a running job happen under one lock |
+| `renderer.js` rules | `state.rs`: rows, dedup, what "Converter tudo" takes, which buttons are enabled, the "Abrir pasta de saída" tooltip |
+| `theme.js` | `prefs.rs`: same `%APPDATA%\MD Converter\preferences.json`, so the Electron choice carries over |
+| `i18n.js` + renderer `L` | `strings.rs` |
+
+`cargo test` in `rust/`: 12 bridge tests, 25 app unit tests, and 2 end-to-end
+tests that run the built exe (worker mode, self-test). Release exe: 9.6 MB.
+Gate on the 12 fixtures: `selftest: 11/12 succeeded`, exit 1, and the same
+results as the Electron self-test (ok, code, bytes, output name, error for each
+input) with byte-identical Markdown.
+
+Run it from PowerShell with `Start-Process` (the exe uses the `windows`
+subsystem, so PowerShell would not wait for it otherwise):
+
+```
+$env:MDGUI_SELFTEST = "fixtures\out"; $env:MDGUI_SELFTEST_OUT = "$env:TEMP\selftest"
+Start-Process rust\target\release\md-converter.exe -Wait -NoNewWindow
+```
+
+`MDGUI_TIMEOUT_MS` lowers the per-file timeout for a run.
+
+**Phase 3 (done, 2026-12-03):** `md-converter.exe` opens the Slint window when no
+dev hook is set. Electron stays the shipped app until Phase 6.
+
+| Electron | Rust / Slint |
+|---|---|
+| `src/styles.css` tokens | `rust/app/ui/theme.slint` (`Theme` global, light and dark) |
+| `.btn`, `.chip`, `.progress`, `.banner`, `.drop`, `.list li` | `rust/app/ui/components.slint` |
+| `src/index.html` | `rust/app/ui/app.slint` (`AppWindow`) |
+| `renderer.js` handlers + `main.js` IPC | `src/ui.rs`: one controller; clicks change `AppState`, `render()` copies it to the window; progress comes back from the worker threads with `invoke_from_event_loop` |
+| `dialog`, `shell` | `src/platform.rs`: `rfd` (native IFileDialog, opens in Documents, then the last folder used), `ShellExecuteW`, `SHOpenFolderAndSelectItems` |
+
+Behaviour kept: the theme toggle shows the theme a click produces, follows Windows
+until the first click and saves to the same `preferences.json`; "Abrir pasta de
+saída" only works with exactly one folder and explains why in its tooltip; a
+converted row's output name shows the file in Explorer; Cancel per row during a
+batch, Remove outside it; Windows "Animation effects" off stops the pulses (the
+`prefers-reduced-motion` rule). Differences: a file can be dropped anywhere on the
+window (see the spike notes); Electron's two IPC guards ("batch already running",
+"no files") have no counterpart, the controller just ignores those clicks; CSS
+`line-height` is approximated with fixed line boxes. The window is 884×600 (client
+area), which is Electron's 900×640 outer size.
+
+Window dev hooks, same output lines as Electron where they exist:
+
+| Variable | Effect |
+|---|---|
+| `MDGUI_SHOT=<png>` | screenshot after 1.5 s, then quit |
+| `MDGUI_UITEST=<dir>[;<dir>]` | add every file, click "Converter tudo", wait, print `uitest: page text = …` (JSON of the rows, not Electron's `innerText`) and `uitest: open-outdir = …`, screenshot if `MDGUI_SHOT` is set, quit. Writes the `.md` files next to the inputs: point it at a copy |
+| `MDGUI_UITEST_CANCEL=1` | with `MDGUI_UITEST`: cancel the last cancelable row 400 ms in |
+| `MDGUI_THEME=light\|dark` | start in that theme without saving it |
+| `MDGUI_RENDERER=femtovg\|software` | force a renderer |
+
+Visual check against Electron: screenshots of both apps in light and dark, with an
+empty list and with the 12 fixtures converted, match in layout, colours, fonts and
+spacing. Both report the same rows (11 converted, `corrompido.pdf` with
+"Invalid cross-reference table") and the same "Abrir pasta de saída" state.
+Not checked yet: the converting state (chip pulse, progress bar, Cancel) on screen,
+real dialogs, Explorer reveal, keyboard focus rings and 150%/200% scaling; Phase 4
+adds UI tests for those flows. Release exe: 24 MB.

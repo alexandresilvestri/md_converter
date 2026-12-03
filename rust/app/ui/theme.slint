@@ -1,0 +1,68 @@
+// Design tokens, copied from src/styles.css (light and dark). Keep the two in
+// step until the Electron UI is removed (Phase 6).
+import { Palette } from "std-widgets.slint";
+
+export enum ThemeMode { system, light, dark }
+
+export global Theme {
+    // `system` follows Windows, live, until the first click on the toggle.
+    in-out property <ThemeMode> mode: ThemeMode.system;
+    // Windows "Animation effects" off: no pulses, no fades.
+    in-out property <bool> reduce-motion: false;
+    out property <bool> dark: mode == ThemeMode.system ? Palette.color-scheme == ColorScheme.dark : mode == ThemeMode.dark;
+
+    // Also points the std widgets (scroll bars) at the chosen scheme. Never
+    // goes back to `system`: the toggle only flips between light and dark.
+    public function set-mode(value: ThemeMode) {
+        self.mode = value;
+        if value == ThemeMode.light {
+            Palette.color-scheme = ColorScheme.light;
+        } else if value == ThemeMode.dark {
+            Palette.color-scheme = ColorScheme.dark;
+        }
+    }
+
+    out property <color> background: dark ? #0c0e12 : #e8eaee;
+    out property <color> card: dark ? #10131a : #f2f3f6;
+    out property <color> primary: #1560bd;
+    out property <color> primary-hover: #1560bde6;
+    out property <color> primary-foreground: #ffffff;
+    out property <color> accent: dark ? #171b24 : #e0e4ea;
+    out property <color> hairline: dark ? #383e4e : #9da7b9;
+    out property <color> chip-bg: dark ? #1b1e26 : #d9dde4;
+    out property <color> dashed-border: dark ? #565e76 : #7c879c;
+    out property <color> input: dark ? #474e62 : #8c96aa;
+    // --ring at 50%, the focus outline colour.
+    out property <color> ring: dark ? #5c9ce680 : #1560bd80;
+
+    out property <color> text-1: dark ? #e8eaf0 : #171a21;
+    out property <color> text-2: dark ? #b9bdcc : #3c404c;
+    out property <color> text-3: dark ? #8b8fa3 : #525763;
+    out property <color> text-4: dark ? #7f869a : #636a7b;
+
+    out property <color> accent-solid: #1560bd;
+    out property <color> accent-text: dark ? #5c9ce6 : #10529c;
+    out property <color> accent-fill: dark ? #1560bd24 : #1560bd1a;
+    out property <color> accent-fill-weak: dark ? #1560bd12 : #1560bd0d;
+
+    out property <color> btn-shadow-lo: dark ? #05060a : #c9ced8;
+    out property <color> btn-shadow-hi: dark ? #1d2330 : #ffffff;
+
+    out property <color> error: dark ? #ef4444 : #dc2626;
+    out property <color> error-ink: dark ? #ef4444 : #b91e1e;
+    out property <color> error-fill: dark ? #ef444424 : #dc26261a;
+    out property <color> warn: dark ? #facc15 : #a88106;
+    out property <color> warn-ink: dark ? #facc15 : #7a5e04;
+    out property <color> warn-fill: dark ? #facc1524 : #a881061a;
+    out property <color> ok: dark ? #4ade80 : #159b47;
+    out property <color> ok-ink: dark ? #4ade80 : #0f7134;
+    out property <color> ok-fill: dark ? #4ade8024 : #159b471a;
+
+    out property <length> radius: 6px;
+    out property <length> radius-chip: 8px;
+    out property <length> radius-field: 12px;
+    out property <duration> swift: reduce-motion ? 0ms : 150ms;
+
+    out property <string> font-sans: "Space Grotesk";
+    out property <string> font-mono: "JetBrains Mono";
+}

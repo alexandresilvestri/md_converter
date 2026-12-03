@@ -85,7 +85,7 @@ process (validation, queue of 2, output reservation) → spawn
 anytomd / pdf_oxide / zip.
 
 Dev self-test hooks (inert unless set): `MDGUI_SHOT=<png>` screenshots the
-window and quits; `MDGUI_UITEST=<dir>` feeds a folder through the real UI;
+window and quits; `MDGUI_UITEST=<dir>` feeds a folder (or several, `;`-separated) through the real UI;
 `MDGUI_SELFTEST=<dir>` (+ optional `MDGUI_SELFTEST_OUT=<dir>`) runs the
 conversion queue headlessly. Pass over `fixtures\out`: `selftest: 11/12
 succeeded` and exit code 1 (`corrompido.pdf` fails on purpose).

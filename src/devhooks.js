@@ -1,7 +1,7 @@
 // Dev-only self-test harness, inert unless the env vars are set:
 //   MDGUI_SHOT=<png>     screenshot the window and quit
-//   MDGUI_UITEST=<dir>   feed every file in <dir> through the real UI, then quit
-//   MDGUI_SELFTEST=<dir> convert every file in <dir> headlessly, then quit
+//   MDGUI_UITEST=<dir>   feed every file in <dir> (several: ";"-separated) through the real UI, then quit
+//   MDGUI_SELFTEST=<dir> convert every file in <dir> (several: ";"-separated) headlessly, then quit
 // It drives the renderer through its own DOM (ids, .row-cancel, state.running),
 // so renderer refactors have to keep those names — they are this file's API.
 const path = require('node:path')
@@ -14,10 +14,12 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const afterShow = (win, delayMs, run) => win.once('show', () => setTimeout(run, delayMs))
 
-function filesIn (dir) {
-  return fs.readdirSync(dir)
+// Accepts several folders separated by path.delimiter (";" on Windows), so a
+// test can produce outputs spread over more than one folder.
+function filesIn (dirs) {
+  return dirs.split(path.delimiter).filter(Boolean).flatMap(dir => fs.readdirSync(dir)
     .map(name => path.join(dir, name))
-    .filter(file => fs.statSync(file).isFile())
+    .filter(file => fs.statSync(file).isFile()))
 }
 
 async function captureShot (win) {
@@ -54,6 +56,9 @@ function setupDevHooks (win) {
       }
       const text = await win.webContents.executeJavaScript('document.body.innerText')
       console.log(`uitest: page text = ${JSON.stringify(text)}`)
+      const openOutdir = await win.webContents.executeJavaScript(
+        "(b => ({ disabled: b.disabled, title: b.title }))(document.getElementById('open-outdir'))")
+      console.log(`uitest: open-outdir = ${JSON.stringify(openOutdir)}`)
       if (process.env.MDGUI_SHOT) await captureShot(win)
       app.exit(0)
     })

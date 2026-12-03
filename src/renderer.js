@@ -3,7 +3,8 @@ const L = {
   converting: 'Convertendo…',
   outputSame: 'Saída: mesma pasta de cada arquivo',
   outputPrefix: 'Saída: ',
-  rowOpen: 'Abrir pasta',
+  revealFile: 'Mostrar no Explorer: ',
+  openOutdirMany: n => `Os arquivos convertidos estão em ${n} pastas — clique no nome de um deles para abri-lo`,
   rowCancel: 'Cancelar',
   rowRemove: 'Remover da lista',
   themeToDark: 'Mudar para o tema escuro',
@@ -101,6 +102,22 @@ async function openFolder (dir) {
   if (!result.ok) showBanner(result.error)
 }
 
+async function revealFile (file) {
+  const result = await window.markitdown.revealFile(file)
+  if (!result.ok) showBanner(`${result.error}: ${file}`)
+}
+
+// Folders the top "open output folder" button can stand for: the chosen
+// output folder, or else the distinct folders the converted files went to.
+function outputFolders () {
+  if (state.outputDir !== null) return [state.outputDir]
+  const dirs = new Set()
+  for (const row of state.rows.values()) {
+    if (row.status === 'done') dirs.add(row.outputDir)
+  }
+  return [...dirs]
+}
+
 function addFiles (paths) {
   const queued = new Set()
   for (const row of state.rows.values()) {
@@ -142,11 +159,18 @@ function renderRow (row) {
   name.textContent = fileName(row.input)
   name.title = row.input
   meta.append(name)
-  const sub = document.createElement('span')
-  sub.className = row.status === 'error' ? 'sub error-msg' : 'sub truncate'
-  sub.textContent = row.status === 'error' ? row.message
-    : row.status === 'done' ? `→ ${fileName(row.output)}`
-      : parentDir(row.input)
+  // A converted row's output name is the way to reach that file: one click
+  // shows it selected in Explorer. Folder-level opening lives in the top bar.
+  const sub = row.status === 'done' ? document.createElement('button') : document.createElement('span')
+  if (row.status === 'done') {
+    sub.className = 'sub link truncate'
+    sub.textContent = `→ ${fileName(row.output)}`
+    sub.title = `${L.revealFile}${row.output}`
+    sub.addEventListener('click', () => revealFile(row.output))
+  } else {
+    sub.className = row.status === 'error' ? 'sub error-msg' : 'sub truncate'
+    sub.textContent = row.status === 'error' ? row.message : parentDir(row.input)
+  }
   meta.append(sub)
   if (row.status === 'converting') {
     const progress = document.createElement('div')
@@ -160,13 +184,6 @@ function renderRow (row) {
 
   const actions = document.createElement('div')
   actions.className = 'row-actions'
-  if (row.status === 'done') {
-    actions.append(actionButton({
-      className: 'btn btn-outline btn-sm',
-      content: [icon('folderOpen'), L.rowOpen],
-      onClick: () => openFolder(row.outputDir)
-    }))
-  }
   if (state.running && ['pending', 'converting'].includes(row.status)) {
     actions.append(actionButton({
       className: 'row-cancel btn btn-outline btn-sm',
@@ -199,7 +216,10 @@ function render () {
   buttons.chooseOutdir.disabled = state.running
   buttons.resetOutdir.hidden = state.outputDir === null
   buttons.resetOutdir.disabled = state.running
-  buttons.openOutdir.disabled = state.outputDir === null
+  const folders = outputFolders()
+  buttons.openOutdir.disabled = folders.length !== 1
+  buttons.openOutdir.title = folders.length === 1 ? folders[0]
+    : folders.length > 1 ? L.openOutdirMany(folders.length) : ''
   outdirLabel.textContent = state.outputDir ? `${L.outputPrefix}${state.outputDir}` : L.outputSame
   outdirLabel.title = state.outputDir ?? ''
 }
@@ -236,7 +256,8 @@ buttons.resetOutdir.addEventListener('click', () => {
 })
 
 buttons.openOutdir.addEventListener('click', () => {
-  openFolder(state.outputDir)
+  const folders = outputFolders()
+  if (folders.length === 1) openFolder(folders[0])
 })
 
 buttons.themeToggle.addEventListener('click', async () => {

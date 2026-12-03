@@ -70,6 +70,17 @@ function registerIpcHandlers () {
     return result === '' ? { ok: true } : { ok: false, error: result }
   })
 
+  // Opens Explorer on the folder with the converted file selected. Only
+  // existing .md files: the renderer only ever asks for conversion outputs.
+  ipcMain.handle('reveal-file', async (event, file) => {
+    if (typeof file !== 'string' || path.extname(file).toLowerCase() !== '.md' ||
+        !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      return { ok: false, error: t('errNotFound') }
+    }
+    shell.showItemInFolder(file)
+    return { ok: true }
+  })
+
   ipcMain.handle('convert-all', async (event, jobs) => {
     if (batchActive) return { ok: false, error: t('errBatchRunning') }
     if (!Array.isArray(jobs) || jobs.length === 0) return { ok: false, error: t('errNoFiles') }

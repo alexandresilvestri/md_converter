@@ -5,7 +5,8 @@ npm-debug.log*
 # Build output
 release/
 
-# PyInstaller output (rebuilt by python/build.ps1, copied here by the dist script)
+# Former PyInstaller sidecar location (no longer used; the sidecar is now
+# rust/bridge/target/release/markitdown-bridge.exe)
 resources/py/
 
 # Python
@@ -18,3 +19,5 @@ __pycache__/
 # Generated test fixtures
 fixtures/out/
 fixtures/saída-teste/
+
+rust/bridge/target/

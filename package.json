@@ -7,9 +7,9 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "build:py": "powershell -ExecutionPolicy Bypass -File python/build.ps1",
+    "build:bridge": "cargo build --release --locked --manifest-path rust/bridge/Cargo.toml",
     "build:win": "electron-builder --win",
-    "dist": "npm run build:py && npm run build:win"
+    "dist": "npm run build:bridge && npm run build:win"
   },
   "devDependencies": {
     "electron": "43.2.0",

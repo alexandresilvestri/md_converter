@@ -393,6 +393,35 @@ body {
   color: var(--text-4);
 }
 
+/* A converted file's name: a button styled as a link that reveals the file */
+.meta .sub.link {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  line-height: inherit;
+  color: var(--accent-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.meta .sub.link:hover {
+  text-decoration: underline;
+}
+
+.meta .sub.link:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ring) 50%, transparent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+/* Keeps the "files are in N folders" tooltip reachable while disabled */
+#open-outdir:disabled {
+  pointer-events: auto;
+}
+
 /* Error text wraps instead of truncating — renderer.js leaves .truncate off */
 .meta .sub.error-msg {
   font-family: var(--font-sans);

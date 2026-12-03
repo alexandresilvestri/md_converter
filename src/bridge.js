@@ -4,25 +4,26 @@ const { spawn } = require('node:child_process')
 const { app } = require('electron')
 const { t } = require('./i18n')
 
-const BRIDGE_TIMEOUT_MS = 120000
+const BRIDGE_TIMEOUT_MS = 5 * 60 * 1000
 const STDERR_TAIL_LINES = 10
 
 const activeChildren = new Set()
 
 let resolved = null
 
+// The converter is the Rust sidecar in rust/bridge (one native binary,
+// JSON request on stdin, JSON response on stdout). electron-builder ships it
+// as resources/bin/; in development it is used straight from Cargo's output.
+// The venv Python bridge is only a dev fallback for machines without a Cargo
+// build, until python/ is removed.
 function locateBridge () {
-  const exe = 'markitdown-bridge.exe'
+  const exe = process.platform === 'win32' ? 'markitdown-bridge.exe' : 'markitdown-bridge'
   if (app.isPackaged) {
-    return {
-      command: path.join(process.resourcesPath, 'py', 'markitdown-bridge', exe),
-      args: [],
-      kind: 'packaged exe'
-    }
+    return { command: path.join(process.resourcesPath, 'bin', exe), args: [], kind: 'packaged exe' }
   }
-  const frozen = path.join(__dirname, '..', 'resources', 'py', 'markitdown-bridge', exe)
-  if (fs.existsSync(frozen)) {
-    return { command: frozen, args: [], kind: 'frozen exe (dev)' }
+  const cargo = path.join(__dirname, '..', 'rust', 'bridge', 'target', 'release', exe)
+  if (fs.existsSync(cargo)) {
+    return { command: cargo, args: [], kind: 'cargo release build (dev)' }
   }
   return {
     command: path.join(__dirname, '..', 'python', '.venv', 'Scripts', 'python.exe'),

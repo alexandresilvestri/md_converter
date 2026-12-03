@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="#1560bd"></rect>
+  <!-- Ligature M: the middle valley drops below the stems so it reads as ↓ -->
+  <path d="M142 282 V140 L256 372 L370 140 V282" fill="none" stroke="#FFFFFF" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>

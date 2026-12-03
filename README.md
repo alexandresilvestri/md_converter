@@ -74,7 +74,7 @@ npm run dist                                                # cargo build + NSIS
 ```
 
 `src/bridge.js` picks the sidecar automatically: `resources\bin\` exe in the
-packaged app, `rust/bridge/target/release/` exe in development, and — only if
+packaged app, `rust/target/release/` exe in development, and — only if
 there is no Cargo build — the legacy venv Python running `python/bridge.py`
 (needs `python\requirements.txt`; to be removed).
 
@@ -97,13 +97,21 @@ node_modules\electron\dist\electron.exe .
 
 ## Rust sidecar
 
-`rust/bridge/` is a Rust rewrite of `python/bridge.py`: one native binary,
+`rust/bridge/` (package `markitdown-bridge`, a member of the Cargo workspace in
+`rust/`) is a Rust rewrite of `python/bridge.py`: one native binary,
 no Python, same JSON-over-stdin/stdout contract and error codes. It is built on
 [anytomd](https://crates.io/crates/anytomd) (DOCX, PPTX, XLSX, XLS, HTML, CSV,
 JSON, XML, TXT), [pdf_oxide](https://crates.io/crates/pdf_oxide) (PDF) and
 [zip](https://crates.io/crates/zip) (ZIP archives), plus two small converters of
 its own (`docx_lists.rs`, `feed.rs`). Since 2026-12-03 it is the sidecar the app
 ships and uses.
+
+All the logic is in the library (`src/lib.rs`: `run` handles one request,
+`worker_main` is the stdin/stdout loop); `src/main.rs` only calls `worker_main`,
+so the future native app can link the same code. Dependency versions are pinned
+exactly (`=x.y.z`): bump them on purpose and rerun the fixture comparison. On
+Windows the C runtime is linked statically (`.cargo/config.toml` at the repo
+root), so no Visual C++ Redistributable is needed.
 
 ### Testing it
 
@@ -113,11 +121,11 @@ Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
 1. Build the binary (release builds use LTO and take several minutes):
 
    ```
-   cd rust/bridge
-   cargo build --release
+   cargo build --release --locked --manifest-path rust/Cargo.toml -p markitdown-bridge
    ```
 
-   Output: `rust/bridge/target/release/markitdown-bridge` (`.exe` on Windows).
+   (`npm run build:bridge` runs the same.) Output:
+   `rust/target/release/markitdown-bridge` (`.exe` on Windows).
 
 2. Generate the test documents, if you have not yet (see Development):
 
@@ -132,14 +140,14 @@ Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
 
    ```
    printf '{"input":"fixtures/out/documento em pdf.pdf","output":"/tmp/rust-out/documento.md"}' \
-     | rust/bridge/target/release/markitdown-bridge
+     | rust/target/release/markitdown-bridge
    ```
 
    Windows (PowerShell):
 
    ```
    '{"input":"fixtures/out/documento em pdf.pdf","output":"fixtures/saída-teste/documento.md"}' |
-     rust\bridge\target\release\markitdown-bridge.exe
+     rust\target\release\markitdown-bridge.exe
    ```
 
    Expected: `{"ok":true,"output":"...","bytes":...}` on stdout, and the
@@ -155,8 +163,9 @@ Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
    `CONVERSION_FAILED`, a request like `{not json` must give `INVALID_REQUEST`,
    and a nonexistent `input` must give `INPUT_NOT_FOUND`.
 
-6. Run the unit tests (style-based DOCX lists, RSS/Atom feeds): `cargo test`
-   in `rust/bridge`.
+6. Run the unit tests (style-based DOCX lists, RSS/Atom feeds, and the JSON
+   contract: error codes, 500-character truncation, output folder creation):
+   `cargo test` in `rust/`.
 
 7. Run the app's own conversion test (see Development): the self-test line
    `bridge = …` must show `cargo release build (dev)` and the result 11/12,
@@ -228,7 +237,7 @@ Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
    Notes section promises).
 4. **Trim dependencies.** anytomd always compiles an HTTP client for Gemini
    (`ureq`, `rustls`, `ring`) that the bridge never uses. Ask upstream to put it
-   behind a feature flag or vendor a fork; pin exact crate versions.
+   behind a feature flag or vendor a fork. (Exact crate versions: done.)
 5. **Automated comparison.** Commit a script that runs both bridges on
    `fixtures/out/` and fails on regressions, plus `cargo test` cases for the
    contract (codes, truncation at 500 chars, panic safety).
@@ -241,3 +250,67 @@ Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
    the venv fallback in `src/bridge.js` (keep `fixtures/make_fixtures.py` and
    `python/requirements-dev.txt`, or port the fixtures), once the comparison
    script from step 5 no longer needs the Python bridge.
+
+## Native app (Slint) — Phase 0 spike
+
+Plan: replace Electron with a native Rust UI built on [Slint](https://slint.dev),
+Windows 11 only, one `md-converter.exe`, the converter running as a worker of that
+same exe. The spike lives in `rust/spike/` (throwaway, standalone crate) and
+answers the go/no-go questions. Results on Windows 11, Slint 1.19.1, rustc 1.100.1
+(2026-12-03):
+
+- **Drop from Explorer: works without patches.** Slint 1.19 still does not map
+  OS file drops to `DropArea`, but winit registers every window as an OLE drop
+  target by default on Windows and Slint does not turn it off, so
+  `slint::winit_030::WinitWindowAccessor::on_winit_window_event` receives
+  `HoveredFile` (one per file), `DroppedFile` (one per file) and
+  `HoveredFileCancelled`. No cursor position is reported, so the whole window is
+  the drop target and the drop zone only mirrors the hover state (the Electron
+  app accepted drops on the drop zone only). Needs feature `unstable-winit-030`
+  (pin Slint with `=`). Verified with synthesized events through
+  `dispatch_winit_window_event` (`SPIKE_DROP`) and by hand: a PDF dragged from
+  Explorer, from a Google Drive virtual drive (`G:\`), arrived as `DroppedFile`
+  with its full path. Dropping several files at once by hand is not tested yet.
+- **Renderer: FemtoVG by default, software as the GPU-less fallback** (keep Slint's
+  default features; do not enable `renderer-skia`). Slint's
+  winit backend already falls back automatically (Skia → FemtoVG → software) when
+  a renderer cannot start, so no `BackendSelector` code is needed. Forcing the
+  software renderer (`SLINT_BACKEND=winit-software`, or `SPIKE_RENDERER=software`)
+  gives practically the same picture, outer shadows included; it does not draw
+  `inner-shadow-*`, so the pressed button is flat there. FemtoVG does draw the
+  inner shadow (the 1.17 notes call it Skia-only).
+- **Fonts:** Slint does not read woff2. The app's woff2 subsets convert to TTF with
+  fontTools, but the Space Grotesk subset is named `Space Grotesk Light` (its
+  default instance) and must be renamed to `Space Grotesk` in the `name` table, or
+  Slint silently falls back to Segoe UI. The variable `wght` axis works
+  (`font-weight: 600/700`). Accented pt-BR text renders correctly.
+- **Visual pieces:** SVG icons (`colorize` replaces `currentColor`), light/dark
+  tokens in a `global`, tooltips (built-in `Tooltip`, text is `styled-text`: use
+  `@markdown("\{value}")`), outer "neumorphic" shadows, and the dashed drop-zone
+  border (no `border-style: dashed` in Slint; drawn as a row of 6 px dashes per
+  edge with `for`) all work. `Window::take_snapshot()` gives the `MDGUI_SHOT` PNG.
+- **Worker as the same exe:** `md-converter.exe --convert-worker` spawned with
+  `CREATE_NO_WINDOW` and pipes works from a `windows_subsystem = "windows"` exe;
+  4 workers spawned and answered in 80–90 ms in total (~20 ms each). A Job Object
+  with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` kills a running worker when the app
+  crashes (`abort()`); without it the worker survives — checked both ways.
+- **Size and build time:** FemtoVG + software, release with LTO, 1 codegen unit and
+  strip: **13.5 MB** (2 min 41 s clean build; 15.1 MB and ~1 min 20 s without
+  LTO). Adding Skia: 25.9 MB without LTO, 1 min 48 s, and worse output — the
+  variable font's 600 weight renders as regular. Skia is not worth it. Expected
+  final exe with the converter linked in: roughly 20–25 MB.
+
+Spike switches (see `rust/spike/src/main.rs`): `SPIKE_SHOT=<png>`, `SPIKE_DARK=1`,
+`SPIKE_PRESSED=1`, `SPIKE_DROP=<path>[;<path>]`, `SPIKE_RENDERER=femtovg|skia|software`,
+`SPIKE_WORKERS=1`, `SPIKE_JOBTEST=1|nojob`.
+
+Verdict: **go** for Slint.
+
+**Phase 1 (done, 2026-12-03):** `rust/` is now a Cargo workspace (target in
+`rust/target/`), and the bridge is a library plus a thin binary, with exact
+dependency versions, a statically linked C runtime and contract tests (12 tests).
+Checked against the previous build: all 12 fixtures give the same response and
+byte-identical Markdown, and the app's self-test is still 11/12 with exit code 1.
+The previous exe imported `VCRUNTIME140.dll`; the new one imports only system
+DLLs. The Docker image was not rebuilt. Next is Phase 2: the app's core in Rust,
+without UI (`rust/app`).

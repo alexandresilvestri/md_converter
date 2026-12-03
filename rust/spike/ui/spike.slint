@@ -1,0 +1,166 @@
+// Phase 0 spike: checks fonts, SVG icons, light/dark tokens, tooltips,
+// neumorphic shadows (outer + inner), a dashed border built from rectangles,
+// and the drop-zone hover state driven from Rust (winit file-drop events).
+import "fonts/SpaceGrotesk-wght.ttf";
+import "fonts/JetBrainsMono-wght.ttf";
+
+export global Theme {
+    in-out property <bool> dark: false;
+    // Spike only: draws every NeuButton in its pressed state (inner shadow check).
+    in-out property <bool> force-pressed: false;
+    out property <color> background: dark ? #0c0e12 : #e8eaee;
+    out property <color> card: dark ? #10131a : #f2f3f6;
+    out property <color> text-1: dark ? #e8eaf0 : #171a21;
+    out property <color> text-3: dark ? #8b8fa3 : #525763;
+    out property <color> primary: dark ? #5c9ce6 : #1560bd;
+    out property <color> dashed-border: dark ? #565e76 : #7c879c;
+    out property <color> accent-fill: dark ? #5c9ce61a : #1560bd1a;
+    out property <color> shadow-lo: dark ? #07080b : #c9ced8;
+    out property <color> shadow-hi: dark ? #1a1e27 : #ffffff;
+}
+
+component NeuButton inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <string> tip;
+    callback clicked;
+    property <bool> pressed: touch.pressed || Theme.force-pressed;
+    width: label == "" ? 40px : self.preferred-width;
+    height: 40px;
+    border-radius: 6px;
+    background: Theme.card;
+    drop-shadow-offset-x: pressed ? 0 : 3px;
+    drop-shadow-offset-y: pressed ? 0 : 3px;
+    drop-shadow-blur: pressed ? 0 : 6px;
+    drop-shadow-color: Theme.shadow-lo;
+    inner-shadow-offset-x: pressed ? 2px : 0;
+    inner-shadow-offset-y: pressed ? 2px : 0;
+    inner-shadow-blur: pressed ? 5px : 0;
+    inner-shadow-color: Theme.shadow-lo;
+    accessible-role: button;
+    accessible-label: root.tip != "" ? root.tip : root.label;
+    accessible-action-default => { root.clicked(); }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: center;
+        Image {
+            source: root.icon;
+            width: 20px;
+            colorize: Theme.text-1;
+            vertical-alignment: center;
+        }
+        if root.label != "": Text {
+            text: root.label;
+            color: Theme.text-1;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    if root.tip != "": Tooltip { text: @markdown("\{root.tip}"); }
+}
+
+// Rectangle has no dashed border: draw the dashes along each edge.
+component DashedFrame inherits Rectangle {
+    in property <color> dash-color;
+    property <length> dash: 6px;
+    property <length> gap: 4px;
+    property <int> nx: (self.width / (dash + gap)).floor();
+    property <int> ny: (self.height / (dash + gap)).floor();
+    for i in nx: Rectangle { x: i * (dash + gap); y: 0; width: dash; height: 1px; background: root.dash-color; }
+    for i in nx: Rectangle { x: i * (dash + gap); y: root.height - 1px; width: dash; height: 1px; background: root.dash-color; }
+    for i in ny: Rectangle { x: 0; y: i * (dash + gap); width: 1px; height: dash; background: root.dash-color; }
+    for i in ny: Rectangle { x: root.width - 1px; y: i * (dash + gap); width: 1px; height: dash; background: root.dash-color; }
+}
+
+export component Spike inherits Window {
+    title: "MD Converter (spike)";
+    preferred-width: 900px;
+    preferred-height: 640px;
+    min-width: 640px;
+    min-height: 480px;
+    background: Theme.background;
+    default-font-family: "Space Grotesk";
+    icon: @image-url("icons/logo.svg");
+
+    in property <bool> drop-hover;
+    in property <[string]> dropped;
+    in property <string> status: "Arraste arquivos do Explorer para cá";
+    in property <string> renderer-info;
+    callback toggle-theme;
+    callback run-workers;
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+
+        HorizontalLayout {
+            spacing: 12px;
+            Image { source: @image-url("icons/logo.svg"); width: 36px; height: 36px; }
+            VerticalLayout {
+                alignment: center;
+                Text { text: "MD Converter"; font-size: 20px; font-weight: 700; color: Theme.text-1; }
+                Text { text: "Converta documentos para Markdown — ação, ênfase, São João"; color: Theme.text-3; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            NeuButton {
+                icon: Theme.dark ? @image-url("icons/sun.svg") : @image-url("icons/moon.svg");
+                tip: Theme.dark ? "Mudar para o tema claro" : "Mudar para o tema escuro";
+                clicked => { root.toggle-theme(); }
+            }
+            NeuButton {
+                label: "Testar workers";
+                icon: @image-url("icons/upload.svg");
+                clicked => { root.run-workers(); }
+            }
+        }
+
+        drop := Rectangle {
+            height: 140px;
+            border-radius: 12px;
+            background: root.drop-hover ? Theme.accent-fill : transparent;
+            animate background { duration: 150ms; easing: cubic-bezier(0.2, 0.85, 0.25, 1); }
+            DashedFrame {
+                width: parent.width;
+                height: parent.height;
+                dash-color: root.drop-hover ? Theme.primary : Theme.dashed-border;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+                Image {
+                    source: @image-url("icons/upload.svg");
+                    height: 32px;
+                    colorize: root.drop-hover ? Theme.primary : Theme.text-3;
+                }
+                Text { text: root.status; horizontal-alignment: center; color: Theme.text-1; font-weight: 600; }
+                Text { text: "PDF · Word · PowerPoint · Excel · CSV · JSON · XML · HTML · TXT · ZIP"; horizontal-alignment: center; color: Theme.text-3; font-size: 12px; }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.card;
+            border-radius: 8px;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 4px;
+                alignment: start;
+                for path in root.dropped: Text {
+                    text: path;
+                    font-family: "JetBrains Mono";
+                    font-size: 12px;
+                    color: Theme.text-1;
+                    overflow: elide;
+                }
+            }
+        }
+
+        Text { text: root.renderer-info; color: Theme.text-3; font-size: 11px; font-family: "JetBrains Mono"; }
+    }
+}

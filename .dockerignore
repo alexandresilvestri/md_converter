@@ -6,5 +6,6 @@ fixtures
 python/.venv
 python/build
 python/dist
-rust/bridge/target
+rust/target
+rust/spike/target*
 .git

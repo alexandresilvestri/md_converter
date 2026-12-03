@@ -6,7 +6,7 @@ npm-debug.log*
 release/
 
 # Former PyInstaller sidecar location (no longer used; the sidecar is now
-# rust/bridge/target/release/markitdown-bridge.exe)
+# rust/target/release/markitdown-bridge.exe)
 resources/py/
 
 # Python
@@ -20,4 +20,6 @@ __pycache__/
 fixtures/out/
 fixtures/saída-teste/
 
-rust/bridge/target/
+rust/target/
+rust/spike/target/
+rust/spike/target-*/

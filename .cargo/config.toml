@@ -1,0 +1,6 @@
+# Link the C runtime statically on Windows, so the exes need no
+# Visual C++ Redistributable on a clean machine. At the repo root (not in
+# rust/) because Cargo reads config from the current directory upward, and
+# `npm run build:bridge` runs Cargo from here.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

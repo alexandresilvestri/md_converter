@@ -312,5 +312,36 @@ dependency versions, a statically linked C runtime and contract tests (12 tests)
 Checked against the previous build: all 12 fixtures give the same response and
 byte-identical Markdown, and the app's self-test is still 11/12 with exit code 1.
 The previous exe imported `VCRUNTIME140.dll`; the new one imports only system
-DLLs. The Docker image was not rebuilt. Next is Phase 2: the app's core in Rust,
-without UI (`rust/app`).
+DLLs. The Docker image was not rebuilt.
+
+**Phase 2 (done, 2026-12-03):** `rust/app` (package and exe `md-converter`) holds
+the app's core, without a window yet. One exe with three roles:
+`md-converter.exe --convert-worker` is the converter (it calls
+`markitdown_bridge::worker_main`), `MDGUI_SELFTEST` runs the headless self-test,
+and the window comes in Phase 3. Ports of the Electron logic, each with unit tests:
+
+| Electron | Rust |
+|---|---|
+| `planJobs` (`src/queue.js`) | `jobs.rs`: validation, output reserved for the whole batch, case-insensitive ` (n).md` suffixes |
+| `convertFile` (`src/bridge.js`) | `worker.rs`: spawns this exe as a worker (`CREATE_NO_WINDOW`), 5-minute timeout, cancel, stderr tail; every worker joins a Job Object that kills it if the app dies |
+| `runQueue`, `requestCancel`, `resetCancels` | `queue.rs`: 2 at a time; checking a cancel and registering a running job happen under one lock |
+| `renderer.js` rules | `state.rs`: rows, dedup, what "Converter tudo" takes, which buttons are enabled, the "Abrir pasta de saída" tooltip |
+| `theme.js` | `prefs.rs`: same `%APPDATA%\MD Converter\preferences.json`, so the Electron choice carries over |
+| `i18n.js` + renderer `L` | `strings.rs` |
+
+`cargo test` in `rust/`: 12 bridge tests, 25 app unit tests, and 2 end-to-end
+tests that run the built exe (worker mode, self-test). Release exe: 9.6 MB.
+Gate on the 12 fixtures: `selftest: 11/12 succeeded`, exit 1, and the same
+results as the Electron self-test (ok, code, bytes, output name, error for each
+input) with byte-identical Markdown.
+
+Run it from PowerShell with `Start-Process` (the exe uses the `windows`
+subsystem, so PowerShell would not wait for it otherwise):
+
+```
+$env:MDGUI_SELFTEST = "fixtures\out"; $env:MDGUI_SELFTEST_OUT = "$env:TEMP\selftest"
+Start-Process rust\target\release\md-converter.exe -Wait -NoNewWindow
+```
+
+`MDGUI_TIMEOUT_MS` lowers the per-file timeout for a run. Next is Phase 3: the
+Slint window.

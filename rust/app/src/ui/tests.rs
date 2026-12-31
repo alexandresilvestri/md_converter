@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use i_slint_backend_testing::{ElementHandle, init_no_event_loop};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, init_no_event_loop};
 use slint::ComponentHandle;
 use slint::platform::{Key, WindowEvent};
 
@@ -60,7 +60,9 @@ impl Ui {
     }
 
     fn all(&self, label: &str) -> Vec<ElementHandle> {
-        ElementHandle::find_by_accessible_label(&self.app, label).collect()
+        ElementHandle::find_by_accessible_label(&self.app, label)
+            .filter(|element| element.accessible_role() == Some(AccessibleRole::Button))
+            .collect()
     }
 
     fn count(&self, label: &str) -> usize {
@@ -69,7 +71,7 @@ impl Ui {
 
     fn one(&self, label: &str) -> ElementHandle {
         let mut found = self.all(label);
-        assert_eq!(found.len(), 1, "elements labelled {label:?}");
+        assert_eq!(found.len(), 1, "buttons labelled {label:?}");
         found.remove(0)
     }
 

@@ -16,7 +16,7 @@ rfd = { version = "=0.18.0", default-features = false }
 png = "=0.18.1"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.61.2", features = [
+windows-sys = { version = "=0.101.0", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_Com",

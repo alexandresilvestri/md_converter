@@ -127,6 +127,35 @@ impl Controller {
         self.render();
     }
 
+    pub fn show_demo(&self) {
+        {
+            let mut state = self.state.borrow_mut();
+            state.add_files(&[
+                r"C:\Documentos\apresentação.pptx",
+                r"C:\Documentos\notas fiscais.zip",
+                r"C:\Documentos\contrato assinado.pdf",
+                r"C:\Documentos\planilha de custos.xlsx",
+                r"C:\Documentos\relatório anual.docx",
+            ]);
+            state.running = true;
+            for update in [
+                Progress::Converting { id: 0 },
+                Progress::Done {
+                    id: 2,
+                    output: r"C:\Documentos\contrato assinado.md".into(),
+                    output_dir: r"C:\Documentos".into(),
+                    bytes: 1,
+                },
+                Progress::Error { id: 3, error: "Invalid cross-reference table".into(), code: "CONVERSION_FAILED".into() },
+                Progress::Canceled { id: 4 },
+            ] {
+                state.apply(&update);
+            }
+        }
+        self.window().window().set_size(slint::LogicalSize::new(884.0, 740.0));
+        self.render();
+    }
+
     pub fn is_running(&self) -> bool {
         self.state.borrow().running
     }
@@ -331,39 +360,11 @@ fn handle_drops(app: &AppWindow) {
     });
 }
 
-pub fn run() -> ExitCode {
-    // By default Slint's winit backend picks FemtoVG and falls back to the
-    // software renderer by itself (no GPU driver). Dev switch: force one.
-    if let Ok(renderer) = std::env::var("MDGUI_RENDERER") {
-        let selected = slint::BackendSelector::new().backend_name("winit".into()).renderer_name(renderer).select();
-        if let Err(error) = selected {
-            eprintln!("md-converter: cannot use renderer from MDGUI_RENDERER: {error}");
-            return ExitCode::from(3);
-        }
-    }
-
-    let bridge = match Bridge::current_exe() {
-        Ok(bridge) => bridge,
-        Err(error) => {
-            eprintln!("md-converter: cannot locate this exe: {error}");
-            return ExitCode::from(2);
-        }
-    };
-
-    let app = match AppWindow::new() {
-        Ok(app) => app,
-        Err(error) => {
-            eprintln!("md-converter: cannot create the window: {error}");
-            return ExitCode::from(3);
-        }
-    };
-
-    let prefs_file = prefs::default_file();
+fn build(bridge: Bridge, prefs_file: Option<PathBuf>) -> Result<(AppWindow, Rc<Controller>), slint::PlatformError> {
+    let app = AppWindow::new()?;
     let stored = prefs_file.as_deref().map(prefs::read_theme).unwrap_or_default();
-    // Dev switch for screenshots: MDGUI_THEME=light|dark, never saved.
-    let theme = std::env::var("MDGUI_THEME").ok().and_then(|v| prefs::Theme::parse(&v)).unwrap_or(stored);
     let globals = app.global::<Theme>();
-    globals.invoke_set_mode(mode_of(theme));
+    globals.invoke_set_mode(mode_of(stored));
     globals.set_reduce_motion(!platform::animations_enabled());
 
     let rows = Rc::new(VecModel::<RowData>::default());
@@ -402,8 +403,43 @@ pub fn run() -> ExitCode {
     on!(on_remove_row, |c, id| c.remove_row(id as u64));
     on!(on_reveal_row, |c, id| c.reveal_row(id as u64));
 
-    handle_drops(&app);
     controller.render();
+    Ok((app, controller))
+}
+
+pub fn run() -> ExitCode {
+    // By default Slint's winit backend picks FemtoVG and falls back to the
+    // software renderer by itself (no GPU driver). Dev switch: force one.
+    if let Ok(renderer) = std::env::var("MDGUI_RENDERER") {
+        let selected = slint::BackendSelector::new().backend_name("winit".into()).renderer_name(renderer).select();
+        if let Err(error) = selected {
+            eprintln!("md-converter: cannot use renderer from MDGUI_RENDERER: {error}");
+            return ExitCode::from(3);
+        }
+    }
+
+    let bridge = match Bridge::current_exe() {
+        Ok(bridge) => bridge,
+        Err(error) => {
+            eprintln!("md-converter: cannot locate this exe: {error}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let (app, controller) = match build(bridge, prefs::default_file()) {
+        Ok(built) => built,
+        Err(error) => {
+            eprintln!("md-converter: cannot create the window: {error}");
+            return ExitCode::from(3);
+        }
+    };
+
+    // Dev switch for screenshots: MDGUI_THEME=light|dark, never saved.
+    if let Some(theme) = std::env::var("MDGUI_THEME").ok().and_then(|v| prefs::Theme::parse(&v)) {
+        app.global::<Theme>().invoke_set_mode(mode_of(theme));
+    }
+
+    handle_drops(&app);
     crate::devhooks::setup_window_hooks(&app, &controller);
 
     let result = app.run();
@@ -429,3 +465,6 @@ pub fn save_png(window: &slint::Window, path: &str) -> Result<(), String> {
         .and_then(|mut writer| writer.write_image_data(buffer.as_bytes()))
         .map_err(|e| e.to_string())
 }
+
+#[cfg(test)]
+mod tests;

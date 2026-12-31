@@ -372,6 +372,8 @@ Window dev hooks, same output lines as Electron where they exist:
 | `MDGUI_SHOT=<png>` | screenshot after 1.5 s, then quit |
 | `MDGUI_UITEST=<dir>[;<dir>]` | add every file, click "Converter tudo", wait, print `uitest: page text = …` (JSON of the rows, not Electron's `innerText`) and `uitest: open-outdir = …`, screenshot if `MDGUI_SHOT` is set, quit. Writes the `.md` files next to the inputs: point it at a copy |
 | `MDGUI_UITEST_CANCEL=1` | with `MDGUI_UITEST`: cancel the last cancelable row 400 ms in |
+| `MDGUI_UITEST_DROP=1` | with `MDGUI_UITEST`: add the files through drop events, as Explorer does |
+| `MDGUI_DEMO=1` | show one row per status, as if a batch were running; nothing is converted |
 | `MDGUI_THEME=light\|dark` | start in that theme without saving it |
 | `MDGUI_RENDERER=femtovg\|software` | force a renderer |
 
@@ -379,6 +381,18 @@ Visual check against Electron: screenshots of both apps in light and dark, with 
 empty list and with the 12 fixtures converted, match in layout, colours, fonts and
 spacing. Both report the same rows (11 converted, `corrompido.pdf` with
 "Invalid cross-reference table") and the same "Abrir pasta de saída" state.
-Not checked yet: the converting state (chip pulse, progress bar, Cancel) on screen,
-real dialogs, Explorer reveal, keyboard focus rings and 150%/200% scaling; Phase 4
-adds UI tests for those flows. Release exe: 24 MB.
+Release exe: 24 MB.
+
+**Phase 4 (tests):** `src/ui/tests.rs` clicks the real window's buttons without a
+screen; `tests/exe.rs` runs the built exe with its window, including dropped files.
+The click tests need debug info in the Slint code:
+
+```
+$env:SLINT_EMIT_DEBUG_INFO = "1"; cargo test --workspace --manifest-path rust/Cargo.toml
+```
+
+CI (`.github/workflows/ci.yml`) also runs the release exe on clean Windows Server
+2022, Windows Server 2025 and Windows 11 (Arm, x64 emulation) machines with
+`tests/windows/check-exe.ps1`: output compared with the reference, window opened,
+screenshots uploaded. Still checked by hand: real dialogs, Explorer drag and
+reveal, focus rings and 150%/200% scaling.

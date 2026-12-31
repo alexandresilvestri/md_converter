@@ -72,3 +72,67 @@ fn selftest_converts_a_folder_and_reports_like_electron() {
     assert!(out.join("ação.md").is_file());
     assert!(out.join("leia-me.md").is_file());
 }
+
+fn run_window(name: &str, envs: &[(&str, &str)]) -> (PathBuf, String) {
+    let dir = scratch(name);
+    let inputs = dir.join("entrada");
+    std::fs::create_dir_all(&inputs).unwrap();
+    for file in std::fs::read_dir("../bridge/tests/fixtures").unwrap() {
+        let file = file.unwrap();
+        std::fs::copy(file.path(), inputs.join(file.file_name())).unwrap();
+    }
+    let log = dir.join("stdout.txt");
+    let errors = dir.join("stderr.txt");
+    let mut child = Command::new(EXE)
+        .env("APPDATA", &dir)
+        .env("MDGUI_RENDERER", "software")
+        .env("MDGUI_UITEST", &inputs)
+        .env("MDGUI_SHOT", dir.join("window.png"))
+        .envs(envs.iter().copied())
+        .stdout(std::fs::File::create(&log).unwrap())
+        .stderr(std::fs::File::create(&errors).unwrap())
+        .spawn()
+        .unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if std::time::Instant::now() > deadline {
+            child.kill().unwrap();
+            panic!("the window did not finish in 90 s");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
+    let stdout = std::fs::read_to_string(&log).unwrap();
+    let stderr = std::fs::read_to_string(&errors).unwrap();
+    assert!(status.success(), "{status}\n{stdout}\n{stderr}");
+    assert_eq!(stderr, "", "{stdout}");
+    (dir, stdout)
+}
+
+fn assert_window_converted_the_fixtures(dir: &std::path::Path, stdout: &str) {
+    let page = stdout.lines().find_map(|line| line.strip_prefix("uitest: page text = ")).unwrap();
+    let page: Value = serde_json::from_str(page).unwrap();
+    let rows = page["rows"].as_array().unwrap();
+    let with = |status: &str| rows.iter().filter(|row| row["status"] == status).count();
+    assert_eq!((rows.len(), with("concluído"), with("erro")), (12, 11, 1), "{page}");
+    let failed = rows.iter().find(|row| row["status"] == "erro").unwrap();
+    assert_eq!(failed["name"], "corrompido.pdf");
+    assert_eq!(page["convert"], "Converter tudo");
+    let markdown = std::fs::read_to_string(dir.join("entrada").join("dados de vendas.md")).unwrap();
+    assert!(markdown.contains("| São Paulo | Cadeira | 199.90 |"), "{markdown}");
+    assert!(std::fs::read(dir.join("window.png")).unwrap().starts_with(b"\x89PNG"));
+}
+
+#[test]
+fn the_window_converts_a_batch() {
+    let (dir, stdout) = run_window("window", &[]);
+    assert_window_converted_the_fixtures(&dir, &stdout);
+}
+
+#[test]
+fn the_window_accepts_dropped_files() {
+    let (dir, stdout) = run_window("drop", &[("MDGUI_UITEST_DROP", "1")]);
+    assert_window_converted_the_fixtures(&dir, &stdout);
+}

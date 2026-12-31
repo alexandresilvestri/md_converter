@@ -42,6 +42,8 @@ jobs:
     name: App tests (Windows)
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      SLINT_EMIT_DEBUG_INFO: 1
     defaults:
       run:
         working-directory: rust
@@ -98,6 +100,11 @@ jobs:
         with:
           name: md-converter-exe
           path: dist
-      - name: Convert the reference files and compare
+      - name: Convert the reference files and open the window
         shell: pwsh
         run: tests/windows/check-exe.ps1 -Exe dist/md-converter.exe
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.image }}
+          path: screenshots

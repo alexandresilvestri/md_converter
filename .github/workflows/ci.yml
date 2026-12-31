@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  converter:
+    name: Converter (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: linux-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Unit tests
+        run: cargo test --locked -p markitdown-bridge --lib
+      - name: Integration tests
+        run: cargo test --locked -p markitdown-bridge --test process
+      - name: Regression tests
+        run: cargo test --locked -p markitdown-bridge --test regression
+
+  app-tests:
+    name: App tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: windows-debug-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Unit tests
+        run: cargo test --workspace --locked --lib --bins
+      - name: Integration and end-to-end tests
+        run: cargo test --workspace --locked --test process --test exe
+      - name: Regression tests
+        run: cargo test --workspace --locked --test regression
+
+  release-exe:
+    name: Release exe (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: windows-release-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Release build
+        run: cargo build --release --locked -p md-converter
+      - uses: actions/upload-artifact@v7
+        with:
+          name: md-converter-exe
+          path: rust/target/release/md-converter.exe
+          if-no-files-found: error
+
+  windows-images:
+    name: Release exe on ${{ matrix.image }}
+    needs: release-exe
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [windows-2022, windows-2025, windows-11-arm]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: md-converter-exe
+          path: dist
+      - name: Convert the reference files and compare
+        shell: pwsh
+        run: tests/windows/check-exe.ps1 -Exe dist/md-converter.exe

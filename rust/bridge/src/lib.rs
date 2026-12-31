@@ -9,6 +9,7 @@
 //! `markitdown-bridge` binary, and the native app runs it in a child process
 //! so a conversion can be killed (cancel, timeout) and cannot crash the UI.
 
+mod csv_delimiter;
 mod docx_lists;
 mod feed;
 
@@ -120,6 +121,7 @@ fn convert(label: &str, extension: &str, data: Vec<u8>) -> Result<String, Failur
         _ => {}
     }
     let data = match extension {
+        "csv" => csv_delimiter::semicolon_to_comma(&data).unwrap_or(data),
         "docx" => docx_lists::apply_style_numbering(&data).unwrap_or(data),
         _ => data,
     };

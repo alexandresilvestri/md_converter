@@ -1,0 +1,2 @@
+rust/bridge/tests/fixtures/** -text
+rust/bridge/tests/expected/** -text

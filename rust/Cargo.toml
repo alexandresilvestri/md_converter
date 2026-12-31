@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bridge"]
+members = ["bridge", "app"]
 # Phase 0 throwaway with its own [workspace]; not built with the app.
 exclude = ["spike"]
 

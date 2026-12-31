@@ -1,0 +1,234 @@
+// The main window (port of src/index.html). It only draws: every value comes
+// from Rust (`state.rs` decides, `ui.rs` copies it here) and every click is a
+// callback into Rust.
+import "fonts/SpaceGrotesk-wght.ttf";
+import "fonts/JetBrainsMono-wght.ttf";
+import { ScrollView } from "std-widgets.slint";
+import { Theme, ThemeMode } from "theme.slint";
+import { Banner, Button, ButtonSize, ButtonVariant, DropZone, ListRow, RowData } from "components.slint";
+
+export { Theme, ThemeMode, RowData }
+
+// Mirrors `state::View`.
+export struct ViewData {
+    convert-enabled: bool,
+    convert-label: string,
+    clear-enabled: bool,
+    pick-enabled: bool,
+    choose-outdir-enabled: bool,
+    reset-outdir-visible: bool,
+    reset-outdir-enabled: bool,
+    open-outdir-enabled: bool,
+    open-outdir-tooltip: string,
+    outdir-label: string,
+    outdir-tooltip: string,
+}
+
+export component AppWindow inherits Window {
+    title: "MD Converter";
+    icon: @image-url("icons/logo.svg");
+    // Electron's 900×640 is the outer window; this is its client area.
+    preferred-width: 884px;
+    preferred-height: 600px;
+    min-width: 640px;
+    min-height: 480px;
+    background: Theme.background;
+    default-font-family: Theme.font-sans;
+    default-font-size: 15px;
+
+    in property <[RowData]> rows;
+    in property <ViewData> view;
+    in property <string> banner;
+    in property <bool> drop-hover;
+
+    callback toggle-theme();
+    callback convert-all();
+    callback pick-files();
+    callback choose-outdir();
+    callback reset-outdir();
+    callback open-outdir();
+    callback clear-list();
+    callback cancel-row(int);
+    callback remove-row(int);
+    callback reveal-row(int);
+
+    ScrollView {
+        page := VerticalLayout {
+            padding-top: 20px;
+            padding-bottom: 20px;
+            padding-left: max(24px, (root.width - 860px) / 2);
+            padding-right: max(24px, (root.width - 860px) / 2);
+            alignment: start;
+
+            // .topbar
+            HorizontalLayout {
+                spacing: 16px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("icons/logo.svg");
+                            width: 36px;
+                            height: 36px;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            alignment: start;
+                            Text {
+                                text: "MD ";
+                                font-size: 18px;
+                                height: 28px;
+                                vertical-alignment: center;
+                                font-weight: 700;
+                                letter-spacing: 18px * 0.06;
+                                color: Theme.text-1;
+                            }
+                            Text {
+                                text: "Converter";
+                                font-size: 18px;
+                                height: 28px;
+                                vertical-alignment: center;
+                                font-weight: 700;
+                                letter-spacing: 18px * 0.06;
+                                color: Theme.accent-text;
+                            }
+                        }
+                        Text {
+                            text: "Converta documentos para Markdown";
+                            font-size: 13px;
+                            height: 20px;
+                            vertical-alignment: center;
+                            color: Theme.text-3;
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        // Shows the theme a click will produce, not the current one.
+                        Button {
+                            icon: Theme.dark ? @image-url("icons/sun.svg") : @image-url("icons/moon.svg");
+                            has-icon: true;
+                            variant: ButtonVariant.ghost;
+                            size: ButtonSize.icon-lg;
+                            tooltip: Theme.dark ? "Mudar para o tema claro" : "Mudar para o tema escuro";
+                            clicked => { root.toggle-theme(); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: root.view.convert-label;
+                            variant: ButtonVariant.primary;
+                            size: ButtonSize.md;
+                            enabled: root.view.convert-enabled;
+                            clicked => { root.convert-all(); }
+                        }
+                    }
+                }
+            }
+
+            // .controls
+            Rectangle { height: 20px; }
+            FlexboxLayout {
+                spacing: 10px;
+                alignment: stretch;
+                cross-axis-alignment: center;
+                Button {
+                    text: "Adicionar arquivos…";
+                    icon: @image-url("icons/file-plus.svg");
+                    has-icon: true;
+                    enabled: root.view.pick-enabled;
+                    clicked => { root.pick-files(); }
+                }
+                // .outdir
+                HorizontalLayout {
+                    spacing: 8px;
+                    horizontal-stretch: 0;
+                    outdir := Text {
+                        text: root.view.outdir-label;
+                        font-family: Theme.font-mono;
+                        font-size: 12px;
+                        color: Theme.text-3;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        max-width: 320px;
+                        min-width: 0;
+                        if root.view.outdir-tooltip != "": Tooltip { text: @markdown("\{root.view.outdir-tooltip}"); }
+                    }
+                    Button {
+                        text: "Escolher pasta…";
+                        icon: @image-url("icons/folder.svg");
+                        has-icon: true;
+                        enabled: root.view.choose-outdir-enabled;
+                        clicked => { root.choose-outdir(); }
+                    }
+                    if root.view.reset-outdir-visible: VerticalLayout {
+                        alignment: center;
+                        Button {
+                            icon: @image-url("icons/x.svg");
+                            has-icon: true;
+                            variant: ButtonVariant.ghost;
+                            size: ButtonSize.icon;
+                            tooltip: "Voltar para a pasta de cada arquivo";
+                            enabled: root.view.reset-outdir-enabled;
+                            clicked => { root.reset-outdir(); }
+                        }
+                    }
+                }
+                // .spacer: takes the free space of its line.
+                Rectangle { horizontal-stretch: 1; height: 1px; }
+                Button {
+                    text: "Abrir pasta de saída";
+                    icon: @image-url("icons/folder-open.svg");
+                    has-icon: true;
+                    enabled: root.view.open-outdir-enabled;
+                    tooltip: root.view.open-outdir-tooltip;
+                    clicked => { root.open-outdir(); }
+                }
+                Button {
+                    text: "Limpar lista";
+                    enabled: root.view.clear-enabled;
+                    clicked => { root.clear-list(); }
+                }
+            }
+
+            if root.banner != "": VerticalLayout {
+                padding-top: 12px;
+                Banner { text: root.banner; }
+            }
+
+            Rectangle { height: 16px; }
+            DropZone { active: root.drop-hover; }
+
+            // .list (hidden while empty)
+            if root.rows.length > 0: VerticalLayout {
+                padding-top: 16px;
+                Rectangle {
+                    border-width: 1px;
+                    border-color: Theme.hairline;
+                    border-radius: Theme.radius;
+                    background: Theme.card;
+                    clip: true;
+                    VerticalLayout {
+                        padding: 1px;
+                        for row[index] in root.rows: VerticalLayout {
+                            if index > 0: Rectangle { height: 1px; background: Theme.hairline; }
+                            ListRow {
+                                data: row;
+                                cancel => { root.cancel-row(row.id); }
+                                remove => { root.remove-row(row.id); }
+                                reveal => { root.reveal-row(row.id); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

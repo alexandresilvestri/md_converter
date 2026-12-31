@@ -1,4 +1,4 @@
-// The main window (port of src/index.html). It only draws: every value comes
+// The main window. It only draws: every value comes
 // from Rust (`state.rs` decides, `ui.rs` copies it here) and every click is a
 // callback into Rust.
 import "fonts/SpaceGrotesk-wght.ttf";
@@ -27,7 +27,6 @@ export struct ViewData {
 export component AppWindow inherits Window {
     title: "MD Converter";
     icon: @image-url("icons/logo.svg");
-    // Electron's 900×640 is the outer window; this is its client area.
     preferred-width: 884px;
     preferred-height: 600px;
     min-width: 640px;

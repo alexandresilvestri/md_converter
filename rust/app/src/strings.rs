@@ -1,9 +1,6 @@
-//! User-facing text, pt-BR only (the app has no locale switch). Merges the
-//! Electron main-process strings (`src/i18n.js`) and the renderer's `L`
-//! dictionary (`src/renderer.js`). Messages coming from the converter itself
-//! stay in English: they are technical diagnostics, not UI copy. The two
-//! Electron IPC guards (batch already running, empty batch) have no native
-//! counterpart: the controller simply ignores those clicks.
+//! User-facing text, pt-BR only (the app has no locale switch). Messages
+//! coming from the converter itself stay in English: they are technical
+//! diagnostics, not UI copy.
 
 // Dialogs.
 pub const DIALOG_SELECT_FILES: &str = "Selecione os documentos para converter";

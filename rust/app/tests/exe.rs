@@ -40,7 +40,7 @@ fn worker_mode_speaks_the_bridge_contract() {
 }
 
 #[test]
-fn selftest_converts_a_folder_and_reports_like_electron() {
+fn selftest_converts_a_folder_and_reports_each_file() {
     let dir = scratch("selftest");
     let inputs = dir.join("entrada");
     let out = dir.join("saída");
@@ -73,14 +73,18 @@ fn selftest_converts_a_folder_and_reports_like_electron() {
     assert!(out.join("leia-me.md").is_file());
 }
 
-fn run_window(name: &str, envs: &[(&str, &str)]) -> (PathBuf, String) {
-    let dir = scratch(name);
-    let inputs = dir.join("entrada");
-    std::fs::create_dir_all(&inputs).unwrap();
+fn copy_fixtures(inputs: &std::path::Path) {
     for file in std::fs::read_dir("../bridge/tests/fixtures").unwrap() {
         let file = file.unwrap();
         std::fs::copy(file.path(), inputs.join(file.file_name())).unwrap();
     }
+}
+
+fn run_window(name: &str, envs: &[(&str, &str)], fill: fn(&std::path::Path)) -> (PathBuf, String) {
+    let dir = scratch(name);
+    let inputs = dir.join("entrada");
+    std::fs::create_dir_all(&inputs).unwrap();
+    fill(&inputs);
     let log = dir.join("stdout.txt");
     let errors = dir.join("stderr.txt");
     let mut child = Command::new(EXE)
@@ -111,9 +115,13 @@ fn run_window(name: &str, envs: &[(&str, &str)]) -> (PathBuf, String) {
     (dir, stdout)
 }
 
-fn assert_window_converted_the_fixtures(dir: &std::path::Path, stdout: &str) {
+fn page_text(stdout: &str) -> Value {
     let page = stdout.lines().find_map(|line| line.strip_prefix("uitest: page text = ")).unwrap();
-    let page: Value = serde_json::from_str(page).unwrap();
+    serde_json::from_str(page).unwrap()
+}
+
+fn assert_window_converted_the_fixtures(dir: &std::path::Path, stdout: &str) {
+    let page = page_text(stdout);
     let rows = page["rows"].as_array().unwrap();
     let with = |status: &str| rows.iter().filter(|row| row["status"] == status).count();
     assert_eq!((rows.len(), with("concluído"), with("erro")), (12, 11, 1), "{page}");
@@ -127,12 +135,24 @@ fn assert_window_converted_the_fixtures(dir: &std::path::Path, stdout: &str) {
 
 #[test]
 fn the_window_converts_a_batch() {
-    let (dir, stdout) = run_window("window", &[]);
+    let (dir, stdout) = run_window("window", &[], copy_fixtures);
     assert_window_converted_the_fixtures(&dir, &stdout);
 }
 
 #[test]
 fn the_window_accepts_dropped_files() {
-    let (dir, stdout) = run_window("drop", &[("MDGUI_UITEST_DROP", "1")]);
+    let (dir, stdout) = run_window("drop", &[("MDGUI_UITEST_DROP", "1")], copy_fixtures);
     assert_window_converted_the_fixtures(&dir, &stdout);
+}
+
+#[test]
+fn the_window_cancels_a_large_file() {
+    let (dir, stdout) = run_window("cancel", &[("MDGUI_UITEST_CANCEL", "1")], |inputs| {
+        let page = "<p>Um parágrafo com <b>negrito</b> e <a href=\"x\">link</a>.</p>\n".repeat(600_000);
+        std::fs::write(inputs.join("grande.html"), page).unwrap();
+    });
+    let page = page_text(&stdout);
+    assert_eq!(page["rows"][0]["status"], "cancelada", "{page}");
+    assert_eq!(page["convert"], "Converter tudo");
+    assert!(!dir.join("entrada").join("grande.md").exists());
 }

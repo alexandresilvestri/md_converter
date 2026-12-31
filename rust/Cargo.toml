@@ -1,8 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["bridge", "app", "ureq-stub"]
-# Phase 0 throwaway with its own [workspace]; not built with the app.
-exclude = ["spike"]
 
 [patch.crates-io]
 ureq = { path = "ureq-stub" }

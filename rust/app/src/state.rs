@@ -1,5 +1,5 @@
-//! Window state and the rules behind every button (port of the logic in
-//! `src/renderer.js`). The Slint UI only draws [`View`]; it never decides.
+//! Window state and the rules behind every button. The Slint UI only draws
+//! [`View`]; it never decides.
 
 use std::path::Path;
 

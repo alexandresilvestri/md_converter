@@ -1,6 +1,5 @@
-//! Windows integration the window needs (the Electron `dialog` and `shell`
-//! calls in `src/main.js`): file and folder pickers, opening a folder,
-//! showing a file selected in Explorer, and the Documents folder.
+//! Windows integration the window needs: file and folder pickers, opening a
+//! folder, showing a file selected in Explorer, and the Documents folder.
 
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
@@ -24,7 +23,7 @@ fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
 }
 
 /// The user's Documents folder (follows OneDrive/folder redirection), where
-/// the first dialog opens, like Electron's `app.getPath('documents')`.
+/// the first dialog opens.
 pub fn documents_dir() -> Option<PathBuf> {
     unsafe {
         let mut raw = std::ptr::null_mut();
@@ -39,8 +38,7 @@ pub fn documents_dir() -> Option<PathBuf> {
     }
 }
 
-/// Windows "Animation effects" (Settings > Accessibility > Visual effects),
-/// the counterpart of `prefers-reduced-motion` in the Electron UI.
+/// Windows "Animation effects" (Settings > Accessibility > Visual effects).
 pub fn animations_enabled() -> bool {
     let mut enabled: i32 = 1;
     let ok = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&mut enabled as *mut i32).cast(), 0) };

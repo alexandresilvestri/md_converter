@@ -1,5 +1,4 @@
-//! Runs a planned batch with two conversions at a time (port of `runQueue`,
-//! `requestCancel` and `resetCancels` in `src/queue.js`).
+//! Runs a planned batch with two conversions at a time.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -14,8 +13,7 @@ use crate::worker::{self, Bridge, CancelToken};
 
 pub const CONCURRENCY: usize = 2;
 
-/// One row update, in the same JSON shape Electron sent to the renderer
-/// (`conversion-progress`), so self-test logs stay comparable.
+/// One row update; `to_json` is what the self-test prints.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Progress {
     Converting { id: u64 },
@@ -47,7 +45,7 @@ impl Progress {
 }
 
 /// Final outcome of one job: `{"id": …}` followed by the bridge response
-/// fields (`ok`, `output`/`bytes` or `error`/`code`), as in Electron.
+/// fields (`ok`, `output`/`bytes` or `error`/`code`).
 pub type JobResult = Value;
 
 fn with_id(id: u64, response: Value) -> JobResult {
@@ -72,7 +70,7 @@ struct CancelState {
     active: HashMap<u64, CancelToken>,
 }
 
-// `request` and `reset` are driven by the window's Cancel buttons (Phase 3).
+// `request` and `reset` are driven by the window's Cancel buttons.
 #[cfg_attr(not(test), allow(dead_code))]
 impl Cancels {
     pub fn request(&self, id: u64) {

@@ -1,5 +1,4 @@
-//! Runs one conversion in a child process (port of `convertFile` in
-//! `src/bridge.js`). The child is this same exe started with
+//! Runs one conversion in a child process. The child is this same exe started with
 //! `--convert-worker`, speaking the bridge's JSON contract over stdin/stdout.
 //! A child process, not a thread, because a conversion must be killable
 //! (cancel, 5-minute timeout) and a parser crash must not take the window
@@ -30,7 +29,7 @@ pub const WORKER_FLAG: &str = "--convert-worker";
 pub struct Bridge {
     pub command: PathBuf,
     pub args: Vec<OsString>,
-    /// Shown by the self-test, like `resolveBridge().kind` in Electron.
+    /// Shown by the self-test.
     pub kind: String,
     pub timeout: Duration,
 }
@@ -149,7 +148,7 @@ pub fn convert_file(bridge: &Bridge, input: &str, output: &Path, cancel: &Cancel
 mod kill_on_exit {
     //! One Job Object for the whole app run. Closing its last handle — which
     //! the OS does when this process ends, cleanly or not — kills every
-    //! worker still assigned to it (replaces Electron's `killAll()`).
+    //! worker still assigned to it.
     use std::os::windows::io::AsRawHandle;
     use std::sync::OnceLock;
 

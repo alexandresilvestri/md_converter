@@ -74,7 +74,11 @@ foreach ($theme in 'light', 'dark') {
     $shot = Join-Path $shots "statuses-$theme.png"
     $null = Invoke-App "statuses-$theme" @{ MDGUI_DEMO = '1'; MDGUI_THEME = $theme; MDGUI_SHOT = $shot } 0
 }
-foreach ($shot in 'converted', 'statuses-light', 'statuses-dark') {
+foreach ($scale in '1.5', '2') {
+    $shot = Join-Path $shots "statuses-scale-$scale.png"
+    $null = Invoke-App "statuses-scale-$scale" @{ MDGUI_DEMO = '1'; SLINT_SCALE_FACTOR = $scale; MDGUI_SHOT = $shot } 0
+}
+foreach ($shot in 'converted', 'statuses-light', 'statuses-dark', 'statuses-scale-1.5', 'statuses-scale-2') {
     if (-not (Test-Path (Join-Path $shots "$shot.png"))) { throw "missing screenshot: $shot" }
 }
 Write-Host "OK on $([Environment]::OSVersion.VersionString)"

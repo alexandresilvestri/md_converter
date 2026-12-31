@@ -15,7 +15,12 @@ New-Item -ItemType Directory $work | Out-Null
 function Invoke-App([string]$Name, [hashtable]$Variables, [int]$ExitCode) {
     $log = Join-Path $work "$Name.out.txt"
     $errors = Join-Path $work "$Name.err.txt"
-    foreach ($key in $Variables.Keys) { Set-Item "Env:$key" $Variables[$key] }
+    $Variables['APPDATA'] = Join-Path $work 'appdata'
+    $previous = @{}
+    foreach ($key in $Variables.Keys) {
+        $previous[$key] = [Environment]::GetEnvironmentVariable($key)
+        [Environment]::SetEnvironmentVariable($key, $Variables[$key])
+    }
     try {
         $run = Start-Process $exePath -PassThru -RedirectStandardOutput $log -RedirectStandardError $errors
         $null = $run.Handle
@@ -24,7 +29,9 @@ function Invoke-App([string]$Name, [hashtable]$Variables, [int]$ExitCode) {
             throw "${Name}: did not finish in 2 minutes"
         }
     } finally {
-        foreach ($key in $Variables.Keys) { Remove-Item "Env:$key" }
+        foreach ($key in $previous.Keys) {
+            if ($null -eq $previous[$key]) { Remove-Item "Env:$key" } else { Set-Item "Env:$key" $previous[$key] }
+        }
     }
     $text = [IO.File]::ReadAllText($log)
     Write-Host "--- $Name (exit code $($run.ExitCode))`n$text`n$([IO.File]::ReadAllText($errors))"
@@ -58,7 +65,6 @@ Assert-Reference $out $fixtures
 
 $inputs = Join-Path $work 'inputs'
 Copy-Item -Recurse $fixtures $inputs
-$env:APPDATA = Join-Path $work 'appdata'
 $converted = Join-Path $shots 'converted.png'
 $text = Invoke-App 'window' @{ MDGUI_UITEST = $inputs; MDGUI_SHOT = $converted } 0
 if (([regex]::Matches($text, '"status":"concluído"')).Count -ne 11) { throw 'expected 11 converted rows' }

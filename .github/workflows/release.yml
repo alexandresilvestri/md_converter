@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag must match rust/app/Cargo.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" rust/app/Cargo.toml
+
+  ci:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  draft:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: md-converter
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "MD Converter ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main]
@@ -9,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -62,8 +63,8 @@ jobs:
       - name: Regression tests
         run: cargo test --workspace --locked --test regression
 
-  release-exe:
-    name: Release exe (Windows)
+  release-build:
+    name: Release build (Windows)
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -77,17 +78,19 @@ jobs:
             ~/.cargo/registry
             rust/target
           key: windows-release-${{ hashFiles('rust/Cargo.lock') }}
-      - name: Release build
-        run: cargo build --release --locked -p md-converter
+      - name: Release exe and installer
+        shell: pwsh
+        working-directory: .
+        run: installer/build.ps1
       - uses: actions/upload-artifact@v7
         with:
-          name: md-converter-exe
-          path: rust/target/release/md-converter.exe
+          name: md-converter
+          path: dist
           if-no-files-found: error
 
   windows-images:
-    name: Release exe on ${{ matrix.image }}
-    needs: release-exe
+    name: Release on ${{ matrix.image }}
+    needs: release-build
     runs-on: ${{ matrix.image }}
     timeout-minutes: 15
     strategy:
@@ -98,13 +101,16 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: md-converter-exe
+          name: md-converter
           path: dist
       - name: Convert the reference files and open the window
         shell: pwsh
-        run: tests/windows/check-exe.ps1 -Exe dist/md-converter.exe
+        run: tests/windows/check-exe.ps1 -Exe (Get-Item dist/MD-Converter-[0-9]*.exe)
+      - name: Install, check and uninstall
+        shell: pwsh
+        run: tests/windows/check-installer.ps1 -Setup (Get-Item dist/MD-Converter-Setup-*.exe)
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots-${{ matrix.image }}
-          path: screenshots
+          path: screenshots*

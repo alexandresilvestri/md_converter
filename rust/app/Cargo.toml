@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 markitdown-bridge = { path = "../bridge" }
-serde_json = { version = "=1.0.154", features = ["preserve_order"] }
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
 # Default renderer chain: FemtoVG (OpenGL), falling back to the software
 # renderer where OpenGL is missing (VMs without a GPU driver). See README.
 slint = { version = "=1.19.1", features = ["unstable-winit-030", "raw-window-handle-06"] }

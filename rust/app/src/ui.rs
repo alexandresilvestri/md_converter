@@ -131,27 +131,28 @@ impl Controller {
         {
             let mut state = self.state.borrow_mut();
             state.add_files(&[
+                r"C:\Documentos\apresentação.pptx",
+                r"C:\Documentos\notas fiscais.zip",
                 r"C:\Documentos\contrato assinado.pdf",
                 r"C:\Documentos\planilha de custos.xlsx",
                 r"C:\Documentos\relatório anual.docx",
-                r"C:\Documentos\apresentação.pptx",
-                r"C:\Documentos\notas fiscais.zip",
             ]);
             state.running = true;
             for update in [
+                Progress::Converting { id: 0 },
                 Progress::Done {
-                    id: 0,
+                    id: 2,
                     output: r"C:\Documentos\contrato assinado.md".into(),
                     output_dir: r"C:\Documentos".into(),
                     bytes: 1,
                 },
-                Progress::Error { id: 1, error: "Invalid cross-reference table".into(), code: "CONVERSION_FAILED".into() },
-                Progress::Canceled { id: 2 },
-                Progress::Converting { id: 3 },
+                Progress::Error { id: 3, error: "Invalid cross-reference table".into(), code: "CONVERSION_FAILED".into() },
+                Progress::Canceled { id: 4 },
             ] {
                 state.apply(&update);
             }
         }
+        self.window().window().set_size(slint::LogicalSize::new(884.0, 740.0));
         self.render();
     }
 

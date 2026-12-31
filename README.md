@@ -34,6 +34,22 @@ Both are ~105 MB (they were ~165 MB with the old PyInstaller sidecar).
   with an error naming that exe, your antivirus likely quarantined it — restore
   it or add an exclusion for the install folder.
 
+### Native version
+
+The native app replaces the Electron build once its manual checks are done.
+`installer/build.ps1` (Windows, needs [Inno Setup 6](https://jrsoftware.org/isinfo.php))
+writes both files to `dist/`:
+
+- **`MD-Converter-Setup-<version>.exe`**: per-user installer, no administrator
+  rights. Uninstall the Electron version first.
+- **`MD-Converter-<version>.exe`**: the same app as a single file. Nothing is
+  extracted at startup.
+
+A `v<version>` tag that matches `rust/app/Cargo.toml` runs every check and creates
+a draft GitHub release with both files.
+
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
+
 ## Notes and limitations
 
 - The interface is in Portuguese. Technical diagnostics coming from the

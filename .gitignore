@@ -4,6 +4,7 @@ npm-debug.log*
 
 # Build output
 release/
+dist/
 
 # Former PyInstaller sidecar location (no longer used; the sidecar is now
 # rust/target/release/markitdown-bridge.exe)

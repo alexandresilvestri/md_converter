@@ -1,5 +1,4 @@
-//! Dev-only test hooks, inert unless their environment variables are set
-//! (port of `src/devhooks.js`):
+//! Dev-only test hooks, inert unless their environment variables are set:
 //!   MDGUI_SELFTEST=<dir>      convert every file in <dir> (several: ";"-separated) headlessly, then exit
 //!   MDGUI_SELFTEST_OUT=<dir>  write the Markdown there instead of next to each file
 //!   MDGUI_TIMEOUT_MS=<ms>     per-conversion timeout for the run (default 5 minutes)
@@ -8,7 +7,6 @@
 //!   MDGUI_UITEST_CANCEL=1     with MDGUI_UITEST: cancel the last cancelable row 400 ms in
 //!   MDGUI_THEME=light|dark    start in that theme without saving it (see `ui::run`)
 //!   MDGUI_RENDERER=<name>     force a Slint renderer: femtovg or software (see `ui::run`)
-//! Output lines match the Electron hooks, so the two can be compared.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -16,6 +14,7 @@ use std::rc::Rc;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use slint::platform::Key;
 use slint::winit_030::{WinitWindowAccessor, winit::event::WindowEvent};
 use slint::{ComponentHandle, Timer, TimerMode};
 
@@ -148,6 +147,12 @@ fn drop_files(weak: &slint::Weak<AppWindow>, files: &[String]) {
 pub fn setup_window_hooks(app: &AppWindow, controller: &Rc<Controller>) {
     if std::env::var_os("MDGUI_DEMO").is_some() {
         controller.show_demo();
+        let weak = app.as_weak();
+        Timer::single_shot(Duration::from_millis(800), move || {
+            if let Some(app) = weak.upgrade() {
+                app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: Key::Tab.into() });
+            }
+        });
     }
     if let Ok(dirs) = std::env::var("MDGUI_UITEST") {
         let weak = app.as_weak();

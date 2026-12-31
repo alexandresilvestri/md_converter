@@ -10,7 +10,7 @@ publish = false
 [dependencies]
 anytomd = { version = "=1.3.2", default-features = false }
 csv = "=1.4.0"
-pdf_oxide = "=0.3.78"
-quick-xml = "=0.41.0"  # same version anytomd uses, so no second copy is compiled
-serde_json = { version = "=1.0.154", features = ["preserve_order"] }
-zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
+pdf_oxide = "=0.3.80"
+quick-xml = "=0.42.0"  # same version anytomd uses, so no second copy is compiled
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
+zip = { version = "=9.10.1", default-features = false, features = ["deflate"] }

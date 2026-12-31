@@ -12,6 +12,7 @@
 mod csv_delimiter;
 mod docx_lists;
 mod feed;
+mod tables;
 
 use std::any::Any;
 use std::error::Error;
@@ -126,7 +127,10 @@ fn convert(label: &str, extension: &str, data: Vec<u8>) -> Result<String, Failur
         _ => data,
     };
     anytomd::convert_bytes(&data, extension, &ConversionOptions::default())
-            .map(|result| result.markdown)
+            .map(|result| match extension {
+                "docx" => tables::separate_from_text(&result.markdown),
+                _ => result.markdown,
+            })
             .map_err(|error| match error {
                 ConvertError::UnsupportedFormat { .. } | ConvertError::FormatNotSupported { .. } => {
                     Failure::Unsupported

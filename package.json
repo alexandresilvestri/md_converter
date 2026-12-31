@@ -12,7 +12,11 @@
     "dist": "npm run build:bridge && npm run build:win"
   },
   "devDependencies": {
-    "electron": "43.2.0",
+    "electron": "43.10.1",
     "electron-builder": "26.15.7"
+  },
+  "overrides": {
+    "tar": "8.2.3",
+    "minimatch@>=9": "11.0.31"
   }
 }

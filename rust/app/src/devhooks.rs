@@ -16,6 +16,7 @@ use std::rc::Rc;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use slint::winit_030::{WinitWindowAccessor, winit::event::WindowEvent};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use serde_json::Value;
@@ -97,9 +98,57 @@ fn screenshot(app: &AppWindow) {
     }
 }
 
+fn convert_and_report(weak: slint::Weak<AppWindow>, controller: Rc<Controller>) {
+    controller.convert_all();
+    if std::env::var_os("MDGUI_UITEST_CANCEL").is_some() {
+        let controller = controller.clone();
+        Timer::single_shot(Duration::from_millis(400), move || {
+            if let Some(&id) = controller.cancelable_rows().last() {
+                controller.cancel_row(id);
+            }
+        });
+    }
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let poll = Rc::new(Timer::default());
+    let keep = poll.clone();
+    poll.start(TimerMode::Repeated, Duration::from_millis(500), move || {
+        if controller.is_running() && Instant::now() < deadline {
+            return;
+        }
+        keep.stop();
+        println!("uitest: page text = {}", controller.dump());
+        println!("uitest: open-outdir = {}", controller.open_outdir_state());
+        if let Some(app) = weak.upgrade() {
+            screenshot(&app);
+        }
+        let _ = slint::quit_event_loop();
+    });
+}
+
+fn drop_files(weak: &slint::Weak<AppWindow>, files: &[String]) {
+    let weak = weak.clone();
+    let paths: Vec<PathBuf> = files.iter().map(PathBuf::from).collect();
+    let sent = slint::winit_030::invoke_from_active_event_loop(move |event_loop| {
+        let Some(app) = weak.upgrade() else { return };
+        let hovered = paths.iter().cloned().map(WindowEvent::HoveredFile);
+        let dropped = paths.iter().cloned().map(WindowEvent::DroppedFile);
+        for event in hovered.chain(dropped) {
+            if let Err(error) = app.window().dispatch_winit_window_event(event_loop, &event) {
+                eprintln!("uitest: drop failed: {error}");
+            }
+        }
+    });
+    if let Err(error) = sent {
+        eprintln!("uitest: drop failed: {error}");
+    }
+}
+
 /// Arms MDGUI_UITEST or MDGUI_SHOT on a freshly built window. Both drive the
 /// same `Controller` methods the buttons call.
 pub fn setup_window_hooks(app: &AppWindow, controller: &Rc<Controller>) {
+    if std::env::var_os("MDGUI_DEMO").is_some() {
+        controller.show_demo();
+    }
     if let Ok(dirs) = std::env::var("MDGUI_UITEST") {
         let weak = app.as_weak();
         let controller = controller.clone();
@@ -111,31 +160,14 @@ pub fn setup_window_hooks(app: &AppWindow, controller: &Rc<Controller>) {
                     Vec::new()
                 }
             };
-            controller.add_files(&files);
-            controller.convert_all();
-            if std::env::var_os("MDGUI_UITEST_CANCEL").is_some() {
+            if std::env::var_os("MDGUI_UITEST_DROP").is_some() {
+                drop_files(&weak, &files);
                 let controller = controller.clone();
-                Timer::single_shot(Duration::from_millis(400), move || {
-                    if let Some(&id) = controller.cancelable_rows().last() {
-                        controller.cancel_row(id);
-                    }
-                });
+                Timer::single_shot(Duration::from_millis(500), move || convert_and_report(weak, controller));
+            } else {
+                controller.add_files(&files);
+                convert_and_report(weak, controller);
             }
-            let deadline = Instant::now() + Duration::from_secs(300);
-            let poll = Rc::new(Timer::default());
-            let keep = poll.clone();
-            poll.start(TimerMode::Repeated, Duration::from_millis(500), move || {
-                if controller.is_running() && Instant::now() < deadline {
-                    return;
-                }
-                keep.stop();
-                println!("uitest: page text = {}", controller.dump());
-                println!("uitest: open-outdir = {}", controller.open_outdir_state());
-                if let Some(app) = weak.upgrade() {
-                    screenshot(&app);
-                }
-                let _ = slint::quit_event_loop();
-            });
         });
         return;
     }

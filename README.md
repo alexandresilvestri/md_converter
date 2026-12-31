@@ -40,8 +40,10 @@ Both are ~105 MB (they were ~165 MB with the old PyInstaller sidecar).
   converter itself stay in English.
 - Individual conversions can be canceled while a batch runs (Cancel on the
   row); canceled rows can be re-converted later.
-- Generic `.xml` files pass through as plain text (markitdown has no
-  structural XML converter; RSS/Atom feeds are the exception).
+- Generic `.xml` files come out as an indented XML code block; RSS/Atom feeds
+  are rendered as text.
+- CSV files separated by `;` (the Excel default in pt-BR) are detected and keep
+  their columns.
 - Output files are always UTF-8. Name collisions are auto-suffixed
   (`report.md`, `report (1).md`) — nothing is ever overwritten.
 - One file failing (corrupted, password-protected…) never stops the rest of
@@ -60,7 +62,7 @@ never had a development toolchain and convert one file of each format.
 ## Development
 
 Prerequisites: Node.js LTS, Rust 1.89+ (`rustup`) with the MSVC build tools
-("Desktop development with C++"; the `ring` dependency compiles C code), and
+("Desktop development with C++"), and
 Python 3.12 only to generate the test documents.
 
 ```
@@ -116,7 +118,7 @@ root), so no Visual C++ Redistributable is needed.
 ### Testing it
 
 Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
-("Desktop development with C++"), because the `ring` dependency compiles C code.
+("Desktop development with C++").
 
 1. Build the binary (release builds use LTO and take several minutes):
 
@@ -223,8 +225,6 @@ Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
     sends allowed extensions, so this does not reach users today.
   - DOCX/ZIP tables: Rust uses the first row as the header; markitdown inserts
     an empty header row above it. Rust's output is arguably better.
-- Gap in both bridges: semicolon-delimited CSV (the Excel default for pt-BR)
-  becomes a single column.
 - Not yet tested: real documents (PDFs with tables, scans, Word exports).
 
 ### Next steps to a full version
@@ -232,15 +232,13 @@ Prerequisites: Rust 1.89+ (`rustup`). On Windows, also the MSVC build tools
 1. **Windows validation.** Done for the fixtures (see above); still run 3–5
    real documents (PDFs with tables, scans, Word exports).
 2. ~~**Fix the regressions.**~~ Done (see Windows 11 results).
-3. **Decide on the behavior changes** above: accept them or normalize the
-   output in the bridge (e.g. pass plain XML through unchanged, as the
-   Notes section promises).
-4. **Trim dependencies.** anytomd always compiles an HTTP client for Gemini
-   (`ureq`, `rustls`, `ring`) that the bridge never uses. Ask upstream to put it
-   behind a feature flag or vendor a fork. (Exact crate versions: done.)
-5. **Automated comparison.** Commit a script that runs both bridges on
-   `fixtures/out/` and fails on regressions, plus `cargo test` cases for the
-   contract (codes, truncation at 500 chars, panic safety).
+3. ~~**Decide on the behavior changes**~~ above: accepted.
+4. ~~**Trim dependencies.**~~ Done: `rust/ureq-stub` replaces the HTTP client
+   anytomd compiles for Gemini, so `rustls` and `ring` are gone too.
+5. ~~**Automated comparison.**~~ Done: `rust/bridge/tests/regression.rs` compares
+   every fixture with `tests/expected/`. After an intended output change, run
+   `UPDATE_EXPECTED=1 cargo test -p markitdown-bridge --test regression` and
+   review the diff.
 6. ~~**Swap the sidecar.**~~ Done on 2026-12-03: `npm run build:bridge` runs
    Cargo, electron-builder ships the exe as `resources/bin/`, `src/bridge.js`
    uses it (Cargo output in dev), and the `Dockerfile` builds it in a Rust stage.

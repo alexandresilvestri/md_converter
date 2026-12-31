@@ -29,7 +29,9 @@ function Invoke-App([string]$Name, [hashtable]$Variables, [int]$ExitCode) {
             throw "${Name}: did not finish in 2 minutes"
         }
     } finally {
-        foreach ($key in $previous.Keys) { [Environment]::SetEnvironmentVariable($key, $previous[$key]) }
+        foreach ($key in $previous.Keys) {
+            if ($null -eq $previous[$key]) { Remove-Item "Env:$key" } else { Set-Item "Env:$key" $previous[$key] }
+        }
     }
     $text = [IO.File]::ReadAllText($log)
     Write-Host "--- $Name (exit code $($run.ExitCode))`n$text`n$([IO.File]::ReadAllText($errors))"

@@ -1,5 +1,4 @@
-//! The window: wires `ui/app.slint` to [`AppState`] (port of the event
-//! handlers in `src/renderer.js` and the IPC handlers in `src/main.js`).
+//! The window: wires `ui/app.slint` to [`AppState`].
 //! Every click lands here, changes the state, and [`Controller::render`]
 //! copies the result back into the window.
 
@@ -27,7 +26,7 @@ pub struct Controller {
     state: RefCell<AppState>,
     rows: Rc<VecModel<RowData>>,
     banner: RefCell<String>,
-    /// Where the next file or folder dialog opens (Electron's lastDialogDir).
+    /// Where the next file or folder dialog opens.
     dialog_dir: RefCell<PathBuf>,
     prefs_file: Option<PathBuf>,
     bridge: Arc<Bridge>,
@@ -305,8 +304,7 @@ impl Controller {
         }
     }
 
-    /// Text of the window for the dev hooks, a stand-in for Electron's
-    /// `document.body.innerText`: the banner, then one line per row.
+    /// Text of the window for the dev hooks: the banner, then the rows.
     pub fn dump(&self) -> serde_json::Value {
         let state = self.state.borrow();
         let view = state.view();
@@ -322,7 +320,7 @@ impl Controller {
         })
     }
 
-    /// The "Abrir pasta de saída" button, as Electron's uitest reports it.
+    /// The "Abrir pasta de saída" button, for the dev hooks.
     pub fn open_outdir_state(&self) -> serde_json::Value {
         let view = self.state.borrow().view();
         serde_json::json!({ "disabled": !view.open_outdir_enabled, "title": view.open_outdir_tooltip })

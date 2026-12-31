@@ -1,7 +1,7 @@
 //! Batch planning: validates every requested file and reserves a unique
-//! output path for each one before any conversion starts (port of `planJobs`
-//! in `src/queue.js`). Reserving up front matters: with two conversions in
-//! flight, an exists-check at write time would race.
+//! output path for each one before any conversion starts. Reserving up front
+//! matters: with two conversions in flight, an exists-check at write time
+//! would race.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

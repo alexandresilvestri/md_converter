@@ -1,26 +1,2 @@
-# Node
-node_modules/
-npm-debug.log*
-
-# Build output
-release/
 dist/
-
-# Former PyInstaller sidecar location (no longer used; the sidecar is now
-# rust/target/release/markitdown-bridge.exe)
-resources/py/
-
-# Python
-python/.venv/
-python/build/
-python/dist/
-*.spec
-__pycache__/
-
-# Generated test fixtures
-fixtures/out/
-fixtures/saída-teste/
-
 rust/target/
-rust/spike/target/
-rust/spike/target-*/

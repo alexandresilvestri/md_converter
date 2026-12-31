@@ -1,6 +1,5 @@
-//! Light/dark preference (port of `src/theme.js`). Same file as the Electron
-//! app (`%APPDATA%\MD Converter\preferences.json`, `{"theme": "..."}`), so
-//! people upgrading keep their choice.
+//! Light/dark preference, kept in `%APPDATA%\MD Converter\preferences.json`
+//! as `{"theme": "..."}`.
 
 use std::path::{Path, PathBuf};
 
@@ -34,7 +33,6 @@ impl Theme {
     }
 }
 
-/// Electron's `app.getPath('userData')` for productName "MD Converter".
 pub fn default_file() -> Option<PathBuf> {
     std::env::var_os("APPDATA").map(|dir| Path::new(&dir).join("MD Converter").join("preferences.json"))
 }
@@ -76,8 +74,8 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_electron_file_format() {
-        let path = file("electron");
+    fn reads_the_stored_theme() {
+        let path = file("stored");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, r#"{"theme":"light"}"#).unwrap();
         assert_eq!(read_theme(&path), Theme::Light);
